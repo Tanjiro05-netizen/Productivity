@@ -67,6 +67,18 @@ export default function ArcadeScreen() {
 
       <View style={styles.spacer16} />
 
+      <Text style={styles.sectionTitle}>Featured Today</Text>
+
+      <View style={styles.featuredSection}>
+        <GameCard
+          game={ARCADE_GAMES[Math.floor(Date.now() / 86400000) % ARCADE_GAMES.length]}
+          isAvailable={ARCADE_GAMES[Math.floor(Date.now() / 86400000) % ARCADE_GAMES.length].availableStates.includes(readiness.state)}
+          cardWidth={width - 48}
+        />
+      </View>
+
+      <View style={styles.spacer16} />
+
       <Text style={styles.sectionTitle}>All Games</Text>
 
       <View style={styles.gamesGrid}>
@@ -150,6 +162,9 @@ const styles = StyleSheet.create({
     fontFamily: "DMSans_500Medium",
   },
   spacer16: { height: 16 },
+  featuredSection: {
+    paddingHorizontal: 24,
+  },
   sectionTitle: {
     color: "#8A8A9A",
     fontSize: 12,

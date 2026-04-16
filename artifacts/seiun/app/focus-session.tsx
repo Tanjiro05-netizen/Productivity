@@ -84,9 +84,11 @@ export default function FocusSessionScreen() {
   const handleTogglePause = () => {
     if (isPaused) {
       setIsPaused(false);
+      setShowReturnPoint(false);
     } else {
       setIsPaused(true);
       if (intervalRef.current) clearInterval(intervalRef.current);
+      setShowReturnPoint(true);
     }
   };
 

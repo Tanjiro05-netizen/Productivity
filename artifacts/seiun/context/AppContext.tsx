@@ -139,9 +139,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if (!isNaN(ts)) setLastOpenedAt(ts);
         }
 
-        persistJson(STORAGE_KEYS.readiness, STUB_READINESS);
-        persistJson(STORAGE_KEYS.readinessHistory, STUB_READINESS_HISTORY);
-        persistJson(STORAGE_KEYS.chronotype, estimateChronotype(7.5));
+        if (!storedReadiness) persistJson(STORAGE_KEYS.readiness, STUB_READINESS);
+        if (!storedHistory) persistJson(STORAGE_KEYS.readinessHistory, STUB_READINESS_HISTORY);
+        if (!storedChronotype) persistJson(STORAGE_KEYS.chronotype, estimateChronotype(7.5));
         await AsyncStorage.setItem(STORAGE_KEYS.lastOpenedAt, Date.now().toString());
       } catch (e) {
         console.warn("Failed to load app state from storage:", e);
