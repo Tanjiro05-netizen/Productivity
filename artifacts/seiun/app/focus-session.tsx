@@ -1,12 +1,28 @@
 import React, { useState, useEffect, useRef } from "react";
-import { View, Text, StyleSheet, Pressable, TextInput, Modal, Platform } from "react-native";
+import { View, Text, StyleSheet, TextInput, Platform } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
-import Svg, { Circle } from "react-native-svg";
+import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
+import Animated, {
+  useSharedValue,
+  useAnimatedProps,
+  withTiming,
+  Easing,
+  useAnimatedStyle,
+  withSpring,
+} from "react-native-reanimated";
 import { useApp } from "@/context/AppContext";
 import { calculateFocusCredits, getStateColor } from "@/lib/engine";
+import { AnimatedBackground } from "@/components/AnimatedBackground";
+import { GlassCard } from "@/components/GlassCard";
+import { AnimatedPressable } from "@/components/AnimatedPressable";
+import { FadeInUp } from "@/components/FadeInUp";
+import { AnimatedSheet } from "@/components/AnimatedSheet";
+import { PulseHalo } from "@/components/PulseHalo";
 import type { EmotionTag, ReturnPoint, Session } from "@/constants/types";
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 function scheduleLocalNotification(title: string, body: string, _delaySeconds: number): void {
   if (Platform.OS === "web") {
@@ -78,8 +94,24 @@ export default function FocusSessionScreen() {
   const strokeWidth = 4;
   const radius = (size - strokeWidth * 2) / 2;
   const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference * (1 - progress);
   const stateColor = getStateColor(readiness.state);
+
+  const ringProgress = useSharedValue(0);
+  useEffect(() => {
+    ringProgress.value = withTiming(progress, { duration: 800, easing: Easing.out(Easing.cubic) });
+  }, [progress, ringProgress]);
+
+  const ringAnimatedProps = useAnimatedProps(() => {
+    const dashOffset = circumference * (1 - ringProgress.value);
+    return { strokeDashoffset: dashOffset };
+  });
+
+  // pause button glow pulse
+  const pulse = useSharedValue(1);
+  useEffect(() => {
+    pulse.value = withSpring(isPaused ? 1.06 : 1, { damping: 12, stiffness: 200 });
+  }, [isPaused, pulse]);
+  const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
 
   const handleTogglePause = () => {
     if (isPaused) {
@@ -187,63 +219,94 @@ export default function FocusSessionScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20 }]}>
-      {task?.identityTags[0] ? (
-        <Text style={styles.identityLabel}>{task.identityTags[0]}</Text>
-      ) : null}
+      <AnimatedBackground variant="focus" />
 
-      <Text style={styles.taskTitle} numberOfLines={2}>
-        {task?.title || "Focus Session"}
-      </Text>
-
-      <View style={styles.timerContainer}>
-        <Svg width={size} height={size}>
-          <Circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            stroke="rgba(255,255,255,0.06)"
-            strokeWidth={strokeWidth}
-            fill="none"
-          />
-          <Circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            stroke={stateColor}
-            strokeWidth={strokeWidth}
-            fill="none"
-            strokeLinecap="round"
-            strokeDasharray={circumference}
-            strokeDashoffset={strokeDashoffset}
-            transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          />
-        </Svg>
-        <View style={styles.timerInner}>
-          <Text style={styles.timerText}>
-            {minutes.toString().padStart(2, "0")}:{seconds.toString().padStart(2, "0")}
+      <FadeInUp>
+        <View style={{ alignItems: "center" }}>
+          {task?.identityTags[0] ? (
+            <Text style={styles.identityLabel}>{task.identityTags[0]}</Text>
+          ) : null}
+          <Text style={styles.taskTitle} numberOfLines={2}>
+            {task?.title || "Focus Session"}
           </Text>
-          <Text style={styles.timerSub}>remaining</Text>
         </View>
-      </View>
+      </FadeInUp>
 
-      <View style={styles.controls}>
-        <Pressable
-          style={({ pressed }) => [styles.controlBtn, pressed && { opacity: 0.7 }]}
-          onPress={handleTogglePause}
-        >
-          <Feather name={isPaused ? "play" : "pause"} size={24} color="#FFFFFF" />
-        </Pressable>
-        <Pressable
-          style={({ pressed }) => [styles.controlBtn, styles.stopBtn, pressed && { opacity: 0.7 }]}
-          onPress={handleStop}
-        >
-          <Feather name="square" size={20} color="#8B7B6B" />
-        </Pressable>
-      </View>
+      <FadeInUp delay={120}>
+        <View style={styles.timerContainer}>
+          <Svg width={size} height={size}>
+            <Defs>
+              <RadialGradient id="focusFade" cx="50%" cy="50%" r="50%">
+                <Stop offset="0" stopColor={stateColor} stopOpacity="0.10" />
+                <Stop offset="1" stopColor={stateColor} stopOpacity="0" />
+              </RadialGradient>
+            </Defs>
+            <Circle cx={size / 2} cy={size / 2} r={radius - 2} fill="url(#focusFade)" />
+            <Circle
+              cx={size / 2}
+              cy={size / 2}
+              r={radius}
+              stroke="rgba(255,255,255,0.06)"
+              strokeWidth={strokeWidth}
+              fill="none"
+            />
+            <AnimatedCircle
+              cx={size / 2}
+              cy={size / 2}
+              r={radius}
+              stroke={stateColor}
+              strokeWidth={strokeWidth}
+              fill="none"
+              strokeLinecap="round"
+              strokeDasharray={circumference}
+              animatedProps={ringAnimatedProps}
+              transform={`rotate(-90 ${size / 2} ${size / 2})`}
+            />
+          </Svg>
+          <View style={styles.timerInner}>
+            <Text style={styles.timerText}>
+              {minutes.toString().padStart(2, "0")}:{seconds.toString().padStart(2, "0")}
+            </Text>
+            <Text style={styles.timerSub}>remaining</Text>
+          </View>
+        </View>
+      </FadeInUp>
 
-      <Modal visible={showReturnPoint} animationType="slide" transparent>
-        <View style={styles.rpOverlay}>
-          <View style={[styles.rpSheet, { paddingBottom: insets.bottom + 20 }]}>
+      <FadeInUp delay={240}>
+        <View style={styles.controls}>
+          <Animated.View style={pulseStyle}>
+            <AnimatedPressable onPress={handleTogglePause}>
+              <GlassCard
+                borderRadius={28}
+                glowColor="rgba(200,169,110,0.40)"
+                fillColor="rgba(34, 30, 24, 0.55)"
+                style={styles.controlBtn}
+              >
+                <Feather name={isPaused ? "play" : "pause"} size={24} color="#FFFFFF" />
+              </GlassCard>
+            </AnimatedPressable>
+          </Animated.View>
+          <AnimatedPressable onPress={handleStop}>
+            <GlassCard
+              borderRadius={28}
+              glowColor="rgba(139,123,107,0.35)"
+              fillColor="rgba(28,28,34,0.55)"
+              style={styles.controlBtn}
+            >
+              <Feather name="square" size={20} color="#8B7B6B" />
+            </GlassCard>
+          </AnimatedPressable>
+        </View>
+      </FadeInUp>
+
+      <AnimatedSheet visible={showReturnPoint} onRequestClose={() => setShowReturnPoint(false)}>
+        <GlassCard
+          intensity={60}
+          borderRadius={24}
+          glowColor="rgba(180, 200, 230, 0.30)"
+          fillColor="rgba(28, 28, 34, 0.78)"
+          style={[styles.rpSheet, { paddingBottom: insets.bottom + 20 }]}
+        >
             <View style={styles.rpHandle} />
             <Text style={styles.rpTitle}>Return Point</Text>
             <Text style={styles.rpAuto}>
@@ -262,33 +325,40 @@ export default function FocusSessionScreen() {
 
             <Text style={styles.rpLabel}>How are you feeling?</Text>
             <View style={styles.emotionRow}>
-              {emotions.map((e) => (
-                <Pressable
-                  key={e.value}
-                  style={[styles.emotionChip, selectedEmotion === e.value && styles.emotionChipActive]}
-                  onPress={() => setSelectedEmotion(e.value)}
-                >
-                  <Text style={[styles.emotionText, selectedEmotion === e.value && styles.emotionTextActive]}>
-                    {e.label}
-                  </Text>
-                </Pressable>
-              ))}
+              {emotions.map((e) => {
+                const isActive = selectedEmotion === e.value;
+                return (
+                  <AnimatedPressable key={e.value} onPress={() => setSelectedEmotion(e.value)}>
+                    <View style={[styles.emotionChip, isActive && styles.emotionChipActive]}>
+                      <PulseHalo
+                        active={isActive}
+                        color="rgba(200,169,110,0.45)"
+                        borderRadius={8}
+                        blurPx={6}
+                      />
+                      <Text style={[styles.emotionText, isActive && styles.emotionTextActive]}>
+                        {e.label}
+                      </Text>
+                    </View>
+                  </AnimatedPressable>
+                );
+              })}
             </View>
 
-            <Pressable
-              style={({ pressed }) => [
-                styles.rpSave,
-                !nextStep.trim() && styles.rpSaveDisabled,
-                pressed && { opacity: 0.85 },
-              ]}
-              onPress={handleSaveReturnPoint}
-              disabled={!nextStep.trim()}
-            >
-              <Text style={styles.rpSaveText}>Save & Exit</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
+            <AnimatedPressable onPress={handleSaveReturnPoint} disabled={!nextStep.trim()}>
+              <View style={[styles.rpSave, !nextStep.trim() && styles.rpSaveDisabled]}>
+                <PulseHalo
+                  active={!!nextStep.trim()}
+                  color="rgba(200,169,110,0.55)"
+                  borderRadius={12}
+                  blurPx={12}
+                  intensity={0.6}
+                />
+                <Text style={styles.rpSaveText}>Save & Exit</Text>
+              </View>
+            </AnimatedPressable>
+        </GlassCard>
+      </AnimatedSheet>
     </View>
   );
 }
@@ -307,6 +377,7 @@ const styles = StyleSheet.create({
     fontFamily: "DMSans_500Medium",
     letterSpacing: 2,
     textTransform: "uppercase",
+    textAlign: "center",
   },
   taskTitle: {
     color: "#FFFFFF",
@@ -342,32 +413,24 @@ const styles = StyleSheet.create({
   controlBtn: {
     width: 56,
     height: 56,
-    borderRadius: 28,
-    backgroundColor: "#1C1C22",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
     alignItems: "center",
     justifyContent: "center",
-  },
-  stopBtn: {
-    borderColor: "rgba(139,123,107,0.3)",
   },
   rpOverlay: {
     flex: 1,
     justifyContent: "flex-end",
-    backgroundColor: "rgba(0,0,0,0.6)",
+    backgroundColor: "rgba(0,0,0,0.55)",
   },
   rpSheet: {
-    backgroundColor: "#1C1C22",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
     padding: 24,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
   },
   rpHandle: {
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: "#252530",
+    backgroundColor: "rgba(180,200,230,0.25)",
     alignSelf: "center",
     marginBottom: 20,
   },
@@ -393,7 +456,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   rpInput: {
-    backgroundColor: "#252530",
+    backgroundColor: "rgba(37,37,48,0.6)",
     borderRadius: 12,
     padding: 14,
     color: "#FFFFFF",
@@ -401,6 +464,8 @@ const styles = StyleSheet.create({
     fontFamily: "DMSans_400Regular",
     minHeight: 60,
     textAlignVertical: "top",
+    borderWidth: 1,
+    borderColor: "rgba(180,200,230,0.12)",
   },
   emotionRow: {
     flexDirection: "row",
@@ -410,12 +475,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: "#252530",
+    backgroundColor: "rgba(37,37,48,0.6)",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.06)",
+    borderColor: "rgba(180,200,230,0.12)",
   },
   emotionChipActive: {
-    backgroundColor: "rgba(200,169,110,0.15)",
+    backgroundColor: "rgba(200,169,110,0.18)",
     borderColor: "#C8A96E",
   },
   emotionText: {

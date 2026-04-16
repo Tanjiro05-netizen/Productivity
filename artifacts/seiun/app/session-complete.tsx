@@ -1,8 +1,12 @@
 import React from "react";
-import { View, Text, StyleSheet, Pressable } from "react-native";
+import { View, Text, StyleSheet } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
+import { GlassCard } from "@/components/GlassCard";
+import { AnimatedPressable } from "@/components/AnimatedPressable";
+import { AnimatedBackground } from "@/components/AnimatedBackground";
+import { FadeInUp } from "@/components/FadeInUp";
 
 const INSIGHTS = [
   "Your focus quality tends to peak in the morning. Today was no exception.",
@@ -24,46 +28,65 @@ export default function SessionCompleteScreen() {
   const showInsight = Math.random() > 0.4;
   const insight = INSIGHTS[Math.floor(Math.random() * INSIGHTS.length)];
 
+  const stats = [
+    { value: `${duration}m`, label: "Duration" },
+    { value: `${planned}m`, label: "Planned" },
+    { value: `${quality}`, label: "Quality" },
+    { value: `+${nk}`, label: "NK earned", accent: true },
+  ];
+
   return (
     <View style={[styles.container, { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 20 }]}>
-      <Feather name="check-circle" size={48} color="#C8A96E" />
+      <AnimatedBackground variant="focus" />
 
-      <Text style={styles.title}>Session complete</Text>
+      <FadeInUp>
+        <View style={{ alignItems: "center" }}>
+          <Feather name="check-circle" size={48} color="#C8A96E" />
+          <Text style={styles.title}>Session complete</Text>
+        </View>
+      </FadeInUp>
 
       <View style={styles.statsGrid}>
-        <View style={styles.statCard}>
-          <Text style={styles.statValue}>{duration}m</Text>
-          <Text style={styles.statLabel}>Duration</Text>
-        </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statValue}>{planned}m</Text>
-          <Text style={styles.statLabel}>Planned</Text>
-        </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statValue}>{quality}</Text>
-          <Text style={styles.statLabel}>Quality</Text>
-        </View>
-        <View style={styles.statCard}>
-          <Text style={[styles.statValue, { color: "#C8A96E" }]}>+{nk}</Text>
-          <Text style={styles.statLabel}>NK earned</Text>
-        </View>
+        {stats.map((s, i) => (
+          <FadeInUp key={s.label} delay={120 + i * 80} style={styles.statCardWrap}>
+            <GlassCard
+              borderRadius={12}
+              glowColor={s.accent ? "rgba(200,169,110,0.40)" : "rgba(180,200,230,0.18)"}
+              fillColor="rgba(28,28,34,0.55)"
+              style={styles.statCard}
+            >
+              <Text style={[styles.statValue, s.accent ? { color: "#C8A96E" } : null]}>{s.value}</Text>
+              <Text style={styles.statLabel}>{s.label}</Text>
+            </GlassCard>
+          </FadeInUp>
+        ))}
       </View>
 
       {showInsight ? (
-        <View style={styles.insightBox}>
-          <Feather name="zap" size={14} color="#C8A96E" />
-          <Text style={styles.insightText}>{insight}</Text>
-        </View>
+        <FadeInUp delay={460}>
+          <GlassCard
+            borderRadius={12}
+            glowColor="rgba(200,169,110,0.30)"
+            fillColor="rgba(34, 30, 24, 0.50)"
+            style={styles.insightBox}
+          >
+            <View style={styles.insightInner}>
+              <Feather name="zap" size={14} color="#C8A96E" />
+              <Text style={styles.insightText}>{insight}</Text>
+            </View>
+          </GlassCard>
+        </FadeInUp>
       ) : null}
 
       <View style={{ flex: 1 }} />
 
-      <Pressable
-        style={({ pressed }) => [styles.button, pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }]}
-        onPress={() => router.replace("/(tabs)")}
-      >
-        <Text style={styles.buttonText}>Return to Now</Text>
-      </Pressable>
+      <FadeInUp delay={600}>
+        <AnimatedPressable onPress={() => router.replace("/(tabs)")}>
+          <View style={styles.button}>
+            <Text style={styles.buttonText}>Return to Now</Text>
+          </View>
+        </AnimatedPressable>
+      </FadeInUp>
     </View>
   );
 }
@@ -88,15 +111,13 @@ const styles = StyleSheet.create({
     gap: 12,
     width: "100%",
   },
+  statCardWrap: {
+    flexBasis: "47%",
+    flexGrow: 1,
+  },
   statCard: {
-    flex: 1,
-    minWidth: "40%",
-    backgroundColor: "#1C1C22",
-    borderRadius: 12,
     padding: 16,
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.06)",
   },
   statValue: {
     color: "#FFFFFF",
@@ -110,13 +131,13 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   insightBox: {
-    flexDirection: "row",
-    gap: 10,
-    backgroundColor: "rgba(200,169,110,0.08)",
-    borderRadius: 12,
     padding: 16,
     marginTop: 24,
     width: "100%",
+  },
+  insightInner: {
+    flexDirection: "row",
+    gap: 10,
     alignItems: "flex-start",
   },
   insightText: {

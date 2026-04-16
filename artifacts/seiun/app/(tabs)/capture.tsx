@@ -3,6 +3,10 @@ import { View, Text, TextInput, StyleSheet, Pressable, FlatList, Animated, PanRe
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useApp } from "@/context/AppContext";
+import { GlassCard } from "@/components/GlassCard";
+import { AnimatedPressable } from "@/components/AnimatedPressable";
+import { AnimatedSheet } from "@/components/AnimatedSheet";
+import { PulseHalo } from "@/components/PulseHalo";
 import type { CaptureItem, SeiunTask, TaskType, MotivationalTrigger } from "@/constants/types";
 
 function SwipeableCapture({
@@ -93,53 +97,61 @@ function ProcessSheet({
 
       <Text style={styles.sheetLabel}>Identity</Text>
       <View style={styles.chipRow}>
-        {identities.map((id) => (
-          <Pressable
-            key={id}
-            style={[styles.selectChip, identity === id && styles.selectChipActive]}
-            onPress={() => setIdentity(id)}
-          >
-            <Text style={[styles.selectChipText, identity === id && styles.selectChipTextActive]}>{id}</Text>
-          </Pressable>
-        ))}
+        {identities.map((id) => {
+          const isActive = identity === id;
+          return (
+            <AnimatedPressable key={id} onPress={() => setIdentity(id)}>
+              <View style={[styles.selectChip, isActive && styles.selectChipActive]}>
+                <PulseHalo active={isActive} color="rgba(200,169,110,0.45)" borderRadius={8} blurPx={6} />
+                <Text style={[styles.selectChipText, isActive && styles.selectChipTextActive]}>{id}</Text>
+              </View>
+            </AnimatedPressable>
+          );
+        })}
       </View>
 
       <Text style={styles.sheetLabel}>Type</Text>
       <View style={styles.chipRow}>
-        {types.map((t) => (
-          <Pressable
-            key={t}
-            style={[styles.selectChip, taskType === t && styles.selectChipActive]}
-            onPress={() => setTaskType(t)}
-          >
-            <Text style={[styles.selectChipText, taskType === t && styles.selectChipTextActive]}>{t}</Text>
-          </Pressable>
-        ))}
+        {types.map((t) => {
+          const isActive = taskType === t;
+          return (
+            <AnimatedPressable key={t} onPress={() => setTaskType(t)}>
+              <View style={[styles.selectChip, isActive && styles.selectChipActive]}>
+                <PulseHalo active={isActive} color="rgba(200,169,110,0.45)" borderRadius={8} blurPx={6} />
+                <Text style={[styles.selectChipText, isActive && styles.selectChipTextActive]}>{t}</Text>
+              </View>
+            </AnimatedPressable>
+          );
+        })}
       </View>
 
       <Text style={styles.sheetLabel}>Motivation</Text>
       <View style={styles.chipRow}>
-        {triggers.map((tr) => (
-          <Pressable
-            key={tr}
-            style={[styles.selectChip, trigger === tr && styles.selectChipActive]}
-            onPress={() => setTrigger(tr)}
-          >
-            <Text style={[styles.selectChipText, trigger === tr && styles.selectChipTextActive]}>{tr}</Text>
-          </Pressable>
-        ))}
+        {triggers.map((tr) => {
+          const isActive = trigger === tr;
+          return (
+            <AnimatedPressable key={tr} onPress={() => setTrigger(tr)}>
+              <View style={[styles.selectChip, isActive && styles.selectChipActive]}>
+                <PulseHalo active={isActive} color="rgba(200,169,110,0.45)" borderRadius={8} blurPx={6} />
+                <Text style={[styles.selectChipText, isActive && styles.selectChipTextActive]}>{tr}</Text>
+              </View>
+            </AnimatedPressable>
+          );
+        })}
       </View>
 
       <View style={styles.sheetButtons}>
-        <Pressable style={styles.cancelBtn} onPress={onCancel}>
-          <Text style={styles.cancelBtnText}>Cancel</Text>
-        </Pressable>
-        <Pressable
-          style={({ pressed }) => [styles.saveBtn, pressed && { opacity: 0.85 }]}
-          onPress={handleSave}
-        >
-          <Text style={styles.saveBtnText}>Save as Task</Text>
-        </Pressable>
+        <AnimatedPressable onPress={onCancel} style={{ flex: 1 }}>
+          <View style={styles.cancelBtn}>
+            <Text style={styles.cancelBtnText}>Cancel</Text>
+          </View>
+        </AnimatedPressable>
+        <AnimatedPressable onPress={handleSave} style={{ flex: 1 }}>
+          <View style={styles.saveBtn}>
+            <PulseHalo active color="rgba(200,169,110,0.55)" borderRadius={12} blurPx={12} intensity={0.6} />
+            <Text style={styles.saveBtnText}>Save as Task</Text>
+          </View>
+        </AnimatedPressable>
       </View>
     </View>
   );
@@ -184,16 +196,27 @@ export default function CaptureTab() {
           onSubmitEditing={handleSubmit}
           returnKeyType="done"
         />
-        <Pressable style={styles.sendBtn} onPress={handleSubmit}>
-          <Feather name="arrow-up" size={18} color={text.trim() ? "#141418" : "#8A8A9A"} />
-        </Pressable>
+        <AnimatedPressable onPress={handleSubmit}>
+          <View style={styles.sendBtn}>
+            <PulseHalo
+              active={!!text.trim()}
+              color="rgba(200,169,110,0.55)"
+              borderRadius={20}
+              blurPx={10}
+              intensity={0.5}
+            />
+            <Feather name="arrow-up" size={18} color={text.trim() ? "#141418" : "#8A8A9A"} />
+          </View>
+        </AnimatedPressable>
       </View>
 
       {unsorted.length >= 3 ? (
-        <Pressable style={styles.routePrompt}>
-          <Feather name="zap" size={14} color="#C8A96E" />
-          <Text style={styles.routePromptText}>Route these now? ~60 seconds.</Text>
-        </Pressable>
+        <AnimatedPressable>
+          <View style={styles.routePrompt}>
+            <Feather name="zap" size={14} color="#C8A96E" />
+            <Text style={styles.routePromptText}>Route these now? ~60 seconds.</Text>
+          </View>
+        </AnimatedPressable>
       ) : null}
 
       <View style={styles.spacer16} />
@@ -223,16 +246,23 @@ export default function CaptureTab() {
         }
       />
 
-      {processingItem ? (
-        <View style={styles.sheetOverlay}>
-          <Pressable style={styles.sheetBackdrop} onPress={() => setProcessingItem(null)} />
-          <ProcessSheet
-            item={processingItem}
-            onSave={handleSaveTask}
-            onCancel={() => setProcessingItem(null)}
-          />
-        </View>
-      ) : null}
+      <AnimatedSheet visible={!!processingItem} onRequestClose={() => setProcessingItem(null)}>
+        <GlassCard
+          intensity={60}
+          borderRadius={24}
+          glowColor="rgba(180,200,230,0.30)"
+          fillColor="rgba(28,28,34,0.78)"
+          style={styles.sheetWrap}
+        >
+          {processingItem ? (
+            <ProcessSheet
+              item={processingItem}
+              onSave={handleSaveTask}
+              onCancel={() => setProcessingItem(null)}
+            />
+          ) : null}
+        </GlassCard>
+      </AnimatedSheet>
     </View>
   );
 }
@@ -370,10 +400,11 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     backgroundColor: "rgba(0,0,0,0.6)",
   },
+  sheetWrap: {
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+  },
   sheet: {
-    backgroundColor: "#1C1C22",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
     padding: 24,
     paddingBottom: 40,
   },

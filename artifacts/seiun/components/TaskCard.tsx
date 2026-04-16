@@ -1,6 +1,8 @@
 import React from "react";
-import { View, Text, StyleSheet, Pressable } from "react-native";
+import { View, Text, StyleSheet } from "react-native";
 import type { SeiunTask } from "@/constants/types";
+import { GlassCard } from "./GlassCard";
+import { AnimatedPressable } from "./AnimatedPressable";
 
 interface Props {
   task: SeiunTask;
@@ -25,55 +27,48 @@ const TRIGGER_COLORS: Record<string, string> = {
 
 export function TaskCard({ task, isPrimary = false, onPress }: Props) {
   return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.card,
-        isPrimary && styles.primaryCard,
-        pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
-      ]}
-    >
-      <Text
-        style={[styles.title, isPrimary && styles.primaryTitle]}
-        numberOfLines={isPrimary ? 3 : 2}
+    <AnimatedPressable onPress={onPress}>
+      <GlassCard
+        intensity={isPrimary ? 50 : 35}
+        borderRadius={14}
+        glowColor={isPrimary ? "rgba(200,169,110,0.40)" : "rgba(180,200,230,0.18)"}
+        fillColor={isPrimary ? "rgba(34, 30, 24, 0.55)" : "rgba(28, 28, 34, 0.55)"}
+        style={styles.card}
       >
-        {task.title}
-      </Text>
-      {task.note ? (
-        <Text style={styles.note} numberOfLines={1}>
-          {task.note}
+        <Text
+          style={[styles.title, isPrimary && styles.primaryTitle]}
+          numberOfLines={isPrimary ? 3 : 2}
+        >
+          {task.title}
         </Text>
-      ) : null}
-      <View style={styles.chips}>
-        {task.identityTags.map((tag) => (
-          <View key={tag} style={[styles.chip, { borderColor: "#C8A96E" }]}>
-            <Text style={[styles.chipText, { color: "#C8A96E" }]}>{tag}</Text>
+        {task.note ? (
+          <Text style={styles.note} numberOfLines={1}>
+            {task.note}
+          </Text>
+        ) : null}
+        <View style={styles.chips}>
+          {task.identityTags.map((tag) => (
+            <View key={tag} style={[styles.chip, { borderColor: "#C8A96E" }]}>
+              <Text style={[styles.chipText, { color: "#C8A96E" }]}>{tag}</Text>
+            </View>
+          ))}
+          {task.motivationalTags.slice(0, 2).map((tag) => (
+            <View key={tag} style={[styles.chip, { borderColor: TRIGGER_COLORS[tag] || "#8A8A9A" }]}>
+              <Text style={[styles.chipText, { color: TRIGGER_COLORS[tag] || "#8A8A9A" }]}>{tag}</Text>
+            </View>
+          ))}
+          <View style={[styles.typeChip, { backgroundColor: TYPE_COLORS[task.type] || "#8A8A9A" }]}>
+            <Text style={styles.typeText}>{task.type}</Text>
           </View>
-        ))}
-        {task.motivationalTags.slice(0, 2).map((tag) => (
-          <View key={tag} style={[styles.chip, { borderColor: TRIGGER_COLORS[tag] || "#8A8A9A" }]}>
-            <Text style={[styles.chipText, { color: TRIGGER_COLORS[tag] || "#8A8A9A" }]}>{tag}</Text>
-          </View>
-        ))}
-        <View style={[styles.typeChip, { backgroundColor: TYPE_COLORS[task.type] || "#8A8A9A" }]}>
-          <Text style={styles.typeText}>{task.type}</Text>
         </View>
-      </View>
-    </Pressable>
+      </GlassCard>
+    </AnimatedPressable>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: "#1C1C22",
-    borderRadius: 12,
     padding: 16,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
-  },
-  primaryCard: {
-    borderColor: "rgba(200,169,110,0.3)",
-    backgroundColor: "#1C1C22",
   },
   title: {
     color: "#FFFFFF",

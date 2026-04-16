@@ -33,6 +33,12 @@ const colors = {
     goldSoft: "rgba(200, 169, 110, 0.2)",
     goldDim: "rgba(200, 169, 110, 0.08)",
     goldMedium: "rgba(200, 169, 110, 0.6)",
+    glassFill: "rgba(28, 28, 34, 0.55)",
+    glassFillStrong: "rgba(28, 28, 34, 0.72)",
+    glassBorder: "rgba(180, 200, 230, 0.18)",
+    glassBorderGold: "rgba(200, 169, 110, 0.35)",
+    glowBlue: "rgba(123, 158, 168, 0.35)",
+    glowGold: "rgba(200, 169, 110, 0.35)",
   },
   radius: 12,
 };

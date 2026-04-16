@@ -1,9 +1,12 @@
 import React, { useState } from "react";
-import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
+import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useApp } from "@/context/AppContext";
+import { GlassCard } from "@/components/GlassCard";
+import { AnimatedPressable } from "@/components/AnimatedPressable";
+import { FadeInUp } from "@/components/FadeInUp";
 import { WEEKLY_DEEP_WORK, IDENTITY_INVESTMENT, INSIGHT_REPORTS } from "@/lib/stubData";
 import { getStateColor } from "@/lib/engine";
 
@@ -118,42 +121,51 @@ export default function ProfileTab() {
 
       <Text style={styles.sectionTitle}>Insight Store</Text>
       {INSIGHT_REPORTS.map((report) => (
-        <Pressable
+        <AnimatedPressable
           key={report.id}
-          style={styles.insightCard}
           onPress={() => setSelectedInsight(selectedInsight === report.id ? null : report.id)}
         >
-          <View style={styles.insightHeader}>
-            <Text style={styles.insightTitle}>{report.title}</Text>
-            <View style={styles.insightCost}>
-              <Text style={styles.insightCostText}>{report.cost} NK</Text>
+          <View style={styles.insightCard}>
+            <View style={styles.insightHeader}>
+              <Text style={styles.insightTitle}>{report.title}</Text>
+              <View style={styles.insightCost}>
+                <Text style={styles.insightCostText}>{report.cost} NK</Text>
+              </View>
             </View>
+            <Text style={styles.insightDesc}>{report.description}</Text>
+            {selectedInsight === report.id ? (
+              <View style={styles.insightContent}>
+                <View style={styles.insightDivider} />
+                <Text style={styles.insightContentText}>{report.content}</Text>
+              </View>
+            ) : null}
           </View>
-          <Text style={styles.insightDesc}>{report.description}</Text>
-          {selectedInsight === report.id ? (
-            <View style={styles.insightContent}>
-              <View style={styles.insightDivider} />
-              <Text style={styles.insightContentText}>{report.content}</Text>
-            </View>
-          ) : null}
-        </Pressable>
+        </AnimatedPressable>
       ))}
 
       <View style={styles.spacer24} />
 
-      <Pressable
-        style={({ pressed }) => [styles.arcadeCard, pressed && { opacity: 0.85 }]}
-        onPress={() => router.push("/arcade")}
-      >
-        <View style={styles.arcadeLeft}>
-          <Feather name="grid" size={20} color="#A89BBF" />
-          <View>
-            <Text style={styles.arcadeTitle}>ARCADE</Text>
-            <Text style={styles.arcadeSub}>6 games for ADHD brains</Text>
-          </View>
-        </View>
-        <Feather name="chevron-right" size={18} color="#8A8A9A" />
-      </Pressable>
+      <FadeInUp delay={120}>
+        <AnimatedPressable onPress={() => router.push("/arcade")}>
+          <GlassCard
+            borderRadius={12}
+            glowColor="rgba(168,155,191,0.40)"
+            fillColor="rgba(28,28,34,0.55)"
+            style={styles.arcadeCard}
+          >
+            <View style={styles.arcadeRow}>
+              <View style={styles.arcadeLeft}>
+                <Feather name="grid" size={20} color="#A89BBF" />
+                <View>
+                  <Text style={styles.arcadeTitle}>ARCADE</Text>
+                  <Text style={styles.arcadeSub}>6 games for ADHD brains</Text>
+                </View>
+              </View>
+              <Feather name="chevron-right" size={18} color="#8A8A9A" />
+            </View>
+          </GlassCard>
+        </AnimatedPressable>
+      </FadeInUp>
     </ScrollView>
   );
 }
@@ -346,15 +358,13 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   arcadeCard: {
+    padding: 16,
+    marginHorizontal: 24,
+  },
+  arcadeRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#1C1C22",
-    borderRadius: 12,
-    padding: 16,
-    marginHorizontal: 24,
-    borderWidth: 1,
-    borderColor: "rgba(168,155,191,0.2)",
   },
   arcadeLeft: {
     flexDirection: "row",

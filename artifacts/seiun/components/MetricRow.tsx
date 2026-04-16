@@ -1,5 +1,6 @@
 import React from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { Text, StyleSheet, View } from "react-native";
+import { GlassCard } from "./GlassCard";
 
 interface Props {
   label: string;
@@ -10,29 +11,35 @@ interface Props {
 
 export function MetricRow({ label, value, baseline, isAbove }: Props) {
   return (
-    <View style={styles.row}>
-      <Text style={styles.label}>{label}</Text>
-      <View style={styles.right}>
-        <Text style={styles.value}>{value}</Text>
-        <Text style={[styles.baseline, isAbove === true && styles.above, isAbove === false && styles.below]}>
-          vs {baseline}
-        </Text>
+    <GlassCard
+      intensity={30}
+      borderRadius={12}
+      glowColor="rgba(180, 200, 230, 0.16)"
+      fillColor="rgba(28, 28, 34, 0.50)"
+      style={styles.row}
+    >
+      <View style={styles.inner}>
+        <Text style={styles.label}>{label}</Text>
+        <View style={styles.right}>
+          <Text style={styles.value}>{value}</Text>
+          <Text style={[styles.baseline, isAbove === true && styles.above, isAbove === false && styles.below]}>
+            vs {baseline}
+          </Text>
+        </View>
       </View>
-    </View>
+    </GlassCard>
   );
 }
 
 const styles = StyleSheet.create({
   row: {
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+  inner: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    backgroundColor: "#1C1C22",
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.06)",
   },
   label: {
     color: "#8A8A9A",

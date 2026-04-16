@@ -1,9 +1,13 @@
 import React, { useState } from "react";
-import { View, Text, StyleSheet, ScrollView, Pressable, Modal, FlatList } from "react-native";
+import { View, Text, StyleSheet, ScrollView, Pressable, FlatList } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useApp } from "@/context/AppContext";
 import { DayArc } from "@/components/DayArc";
+import { GlassCard } from "@/components/GlassCard";
+import { AnimatedPressable } from "@/components/AnimatedPressable";
+import { FadeInUp } from "@/components/FadeInUp";
+import { AnimatedSheet } from "@/components/AnimatedSheet";
 import { STUB_DAY_BLOCKS } from "@/lib/stubData";
 import { formatDuration } from "@/lib/engine";
 import type { DayBlock, SeiunTask } from "@/constants/types";
@@ -20,30 +24,39 @@ function BlockCard({ block, assignedTask, onAssign }: { block: DayBlock; assigne
   const startLabel = formatHour(block.startHour);
   const endLabel = formatHour(block.endHour);
 
-  return (
-    <Pressable
-      style={[styles.blockCard, { backgroundColor: colors.bg, borderColor: colors.border }]}
-      onPress={block.type === "deep" ? onAssign : undefined}
+  const inner = (
+    <GlassCard
+      glowColor={colors.border + (colors.border.startsWith("rgba") ? "" : "55")}
+      fillColor="rgba(28,28,34,0.45)"
+      borderRadius={12}
+      style={styles.blockCard}
     >
-      <View style={styles.blockTimeCol}>
-        <Text style={styles.blockTime}>{startLabel}</Text>
-        <Text style={styles.blockTimeDash}>|</Text>
-        <Text style={styles.blockTime}>{endLabel}</Text>
+      <View style={styles.blockInner}>
+        <View style={styles.blockTimeCol}>
+          <Text style={styles.blockTime}>{startLabel}</Text>
+          <Text style={styles.blockTimeDash}>|</Text>
+          <Text style={styles.blockTime}>{endLabel}</Text>
+        </View>
+        <View style={styles.blockContent}>
+          <Text style={[styles.blockTitle, { color: colors.text }]}>{block.title}</Text>
+          {assignedTask ? (
+            <Text style={styles.blockAssigned} numberOfLines={1}>{assignedTask.title}</Text>
+          ) : block.type === "deep" ? (
+            <Text style={styles.blockTapHint}>Tap to assign task</Text>
+          ) : null}
+          <Text style={styles.blockDuration}>{formatDuration(durationMin)}</Text>
+        </View>
+        <View style={[styles.blockTypeBadge, { backgroundColor: colors.border }]}>
+          <Text style={styles.blockTypeText}>{block.type.toUpperCase()}</Text>
+        </View>
       </View>
-      <View style={styles.blockContent}>
-        <Text style={[styles.blockTitle, { color: colors.text }]}>{block.title}</Text>
-        {assignedTask ? (
-          <Text style={styles.blockAssigned} numberOfLines={1}>{assignedTask.title}</Text>
-        ) : block.type === "deep" ? (
-          <Text style={styles.blockTapHint}>Tap to assign task</Text>
-        ) : null}
-        <Text style={styles.blockDuration}>{formatDuration(durationMin)}</Text>
-      </View>
-      <View style={[styles.blockTypeBadge, { backgroundColor: colors.border }]}>
-        <Text style={styles.blockTypeText}>{block.type.toUpperCase()}</Text>
-      </View>
-    </Pressable>
+    </GlassCard>
   );
+
+  if (block.type === "deep") {
+    return <AnimatedPressable onPress={onAssign}>{inner}</AnimatedPressable>;
+  }
+  return <View>{inner}</View>;
 }
 
 function formatHour(h: number): string {
@@ -75,51 +88,65 @@ export default function TodayTab() {
       contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: 120 }}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.headerRow}>
-        <Text style={styles.headerTitle}>Today</Text>
-        <View style={styles.capacityBadge}>
-          <Text style={styles.capacityText}>
-            {Math.round(totalDeepMin)}m / {Math.round(maxDeepMinutes)}m deep
-          </Text>
+      <FadeInUp>
+        <View style={styles.headerRow}>
+          <Text style={styles.headerTitle}>Today</Text>
+          <View style={styles.capacityBadge}>
+            <Text style={styles.capacityText}>
+              {Math.round(totalDeepMin)}m / {Math.round(maxDeepMinutes)}m deep
+            </Text>
+          </View>
         </View>
-      </View>
+      </FadeInUp>
 
       <View style={styles.spacer16} />
 
-      <DayArc chronotype={chronotype} />
+      <FadeInUp delay={80}>
+        <DayArc chronotype={chronotype} />
+      </FadeInUp>
 
       <View style={styles.spacer16} />
 
-      <Text style={styles.sectionTitle}>Schedule</Text>
+      <FadeInUp delay={160}>
+        <Text style={styles.sectionTitle}>Schedule</Text>
+      </FadeInUp>
 
-      {STUB_DAY_BLOCKS.map((block) => {
+      {STUB_DAY_BLOCKS.map((block, i) => {
         const assignedTaskId = blockAssignments[block.id] || block.taskId;
         const assignedTask = assignedTaskId ? tasks.find((t) => t.id === assignedTaskId) : undefined;
         return (
-          <BlockCard
-            key={block.id}
-            block={block}
-            assignedTask={assignedTask}
-            onAssign={() => setAssigningBlockId(block.id)}
-          />
+          <FadeInUp key={block.id} delay={200 + i * 70}>
+            <BlockCard
+              block={block}
+              assignedTask={assignedTask}
+              onAssign={() => setAssigningBlockId(block.id)}
+            />
+          </FadeInUp>
         );
       })}
 
       <View style={styles.spacer16} />
 
-      <Pressable style={styles.addBlock}>
-        <Feather name="plus" size={16} color="#8A8A9A" />
-        <Text style={styles.addBlockText}>Add block</Text>
-      </Pressable>
+      <AnimatedPressable>
+        <View style={styles.addBlock}>
+          <Feather name="plus" size={16} color="#8A8A9A" />
+          <Text style={styles.addBlockText}>Add block</Text>
+        </View>
+      </AnimatedPressable>
 
-      <Modal visible={assigningBlockId !== null} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+      <AnimatedSheet visible={assigningBlockId !== null} onRequestClose={() => setAssigningBlockId(null)}>
+        <GlassCard
+          intensity={60}
+          borderRadius={20}
+          glowColor="rgba(180,200,230,0.30)"
+          fillColor="rgba(28,28,34,0.78)"
+          style={styles.modalContent}
+        >
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Assign Task</Text>
-              <Pressable onPress={() => setAssigningBlockId(null)}>
+              <AnimatedPressable onPress={() => setAssigningBlockId(null)}>
                 <Feather name="x" size={20} color="#8A8A9A" />
-              </Pressable>
+              </AnimatedPressable>
             </View>
             {availableTasks.length === 0 ? (
               <Text style={styles.modalEmpty}>No open tasks to assign</Text>
@@ -128,19 +155,19 @@ export default function TodayTab() {
                 data={availableTasks}
                 keyExtractor={(item) => item.id}
                 renderItem={({ item }) => (
-                  <Pressable
-                    style={styles.modalTaskRow}
+                  <AnimatedPressable
                     onPress={() => assigningBlockId && handleAssignTask(assigningBlockId, item.id)}
                   >
-                    <Text style={styles.modalTaskTitle}>{item.title}</Text>
-                    <Text style={styles.modalTaskMeta}>{item.type}</Text>
-                  </Pressable>
+                    <View style={styles.modalTaskRow}>
+                      <Text style={styles.modalTaskTitle}>{item.title}</Text>
+                      <Text style={styles.modalTaskMeta}>{item.type}</Text>
+                    </View>
+                  </AnimatedPressable>
                 )}
               />
             )}
-          </View>
-        </View>
-      </Modal>
+        </GlassCard>
+      </AnimatedSheet>
     </ScrollView>
   );
 }
@@ -185,13 +212,13 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   blockCard: {
-    flexDirection: "row",
-    alignItems: "center",
     marginHorizontal: 24,
     marginBottom: 8,
-    borderRadius: 12,
-    borderWidth: 1,
     padding: 14,
+  },
+  blockInner: {
+    flexDirection: "row",
+    alignItems: "center",
   },
   blockTimeCol: {
     width: 60,
@@ -245,17 +272,11 @@ const styles = StyleSheet.create({
     fontStyle: "italic",
     marginTop: 2,
   },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.6)",
-    justifyContent: "flex-end",
-  },
   modalContent: {
-    backgroundColor: "#1C1C22",
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
     padding: 24,
-    maxHeight: 400,
+    maxHeight: 420,
   },
   modalHeader: {
     flexDirection: "row",

@@ -1,15 +1,17 @@
 import React from "react";
-import { View, Text, StyleSheet, ScrollView, Pressable, useWindowDimensions } from "react-native";
+import { View, Text, StyleSheet, ScrollView, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useApp } from "@/context/AppContext";
 import { ARCADE_GAMES } from "@/lib/stubData";
+import { AnimatedPressable } from "@/components/AnimatedPressable";
 import type { ArcadeGame } from "@/constants/types";
 
 function GameCard({ game, isAvailable, cardWidth }: { game: ArcadeGame; isAvailable: boolean; cardWidth: number }) {
   return (
-    <Pressable style={[styles.gameCard, { width: cardWidth }, !isAvailable && styles.unavailableCard]}>
+    <AnimatedPressable style={{ width: cardWidth }}>
+    <View style={[styles.gameCard, !isAvailable && styles.unavailableCard]}>
       <View style={styles.gameIconContainer}>
         <Feather name={game.icon} size={22} color={isAvailable ? "#C8A96E" : "#8A8A9A"} />
       </View>
@@ -29,7 +31,8 @@ function GameCard({ game, isAvailable, cardWidth }: { game: ArcadeGame; isAvaila
           <Text style={styles.unavailableText}>Not in current window</Text>
         </View>
       ) : null}
-    </Pressable>
+    </View>
+    </AnimatedPressable>
   );
 }
 
@@ -46,9 +49,11 @@ export default function ArcadeScreen() {
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Feather name="arrow-left" size={20} color="#FFFFFF" />
-        </Pressable>
+        <AnimatedPressable onPress={() => router.back()}>
+          <View style={styles.backBtn}>
+            <Feather name="arrow-left" size={20} color="#FFFFFF" />
+          </View>
+        </AnimatedPressable>
         <View>
           <Text style={styles.headerTitle}>ARCADE</Text>
           <Text style={styles.headerSub}>6 games for ADHD brains</Text>
