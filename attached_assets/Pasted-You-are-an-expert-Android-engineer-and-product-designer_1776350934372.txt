@@ -1,0 +1,362 @@
+You are an expert Android engineer and product designer. Build the first shippable version of an app called **SEIUN** for Android.
+
+SEIUN is:
+
+- A neuroscience-native, ADHD-first productivity app.
+- A “performance OS for your brain”: biometric-first, dark, precise, and data-driven.
+- NOT a generic todo list, NOT a mood journal, NOT a Pomodoro clone.
+
+Your job: architect and implement the full Android app in **Kotlin + Jetpack Compose**, with a clean modular structure and realistic stubbed integrations so it runs in the emulator immediately and can later be wired to real Health Connect and on-device ML.
+
+--------------------------------
+PLATFORM & STACK (HARD REQUIREMENTS)
+--------------------------------
+
+Use ONLY modern native Android technologies:
+
+- Language: **Kotlin** everywhere.
+- UI: **Jetpack Compose** (no XML layouts). Use Navigation Compose for multi-screen navigation.  
+- Architecture: Single-activity app with a unidirectional data flow (MVI-style). Each feature is its own module or package with its own state, actions, and reducers.
+- DI: **Hilt** (or Koin if you strongly prefer) for dependency injection.
+- Persistence:
+  - **Room** for structured data (tasks, sessions, return points, identity tags, arcade data).
+  - **DataStore (Proto)** for configuration and user preferences (weights, thresholds, settings).
+- Health data: **Health Connect** as the health hub:
+  - Read sleep sessions and stages (`SleepSessionRecord`).
+  - Read heart rate and HRV where available (`HeartRateRecord` or HRV-related records, plus resting HR from compatible apps).
+  - Read steps / activity metrics.
+- ML / personalization:
+  - Start with pure Kotlin heuristics for readiness and recommendations.
+  - Abstract via interfaces so we can later plug in:
+    - On-device **ML Kit / Gemini Nano Prompt API** for learned personalization (no cloud / server).
+- Background work: **WorkManager** for:
+  - Periodically refreshing baselines.
+  - Recomputing readiness.
+  - Future on-device model updates.
+- System integration:
+  - Android **foreground service + ongoing notification** for active focus sessions.
+  - Optional home screen **widgets** for readiness and “Next action” (Compose Glance).
+
+Keep the project structured for production: clear packages, no “all-in-one MainActivity”.
+
+--------------------------------
+APP CONCEPT & BEHAVIORAL MODEL
+--------------------------------
+
+SEIUN’s key ideas (implement these as actual behavior, not just copy):
+
+- Readiness comes from **biometrics + sleep**, not vibes:
+  - Combine HRV, sleep duration and stages, resting HR, and activity into a **Cognitive Readiness Score** (0–100).
+- Chronotype-aware scheduling:
+  - Estimate morning/intermediate/evening type from sleep-wake patterns.
+  - Push deep work blocks into the user’s peak window; avoid heavy tasks in troughs.
+- ADHD-first behavior:
+  - Tasks are tagged by **identity** (Writer, Student, etc.) and by **motivational trigger** (interest, challenge, novelty, urgency, identity).
+  - The app surfaces *one main task* and at most *two alternates* to minimize decision fatigue.
+- Return-point capture:
+  - On every pause/exit from a focus session, SEIUN captures a “return point” (where you were + next tiny step) so resuming takes seconds.
+- Forgiveness, not shame:
+  - No red overdue banners, no streak-breaking punishment.
+  - When the user comes back after a gap or is overloaded with overdue tasks, offer a gentle “Reset today / Forgive backlog / Plan from here” flow.
+- Dark, precise, data-first aesthetic:
+  - Think Whoop x Linear x Vercel: obsidian background, semantic accent colors, minimal text, numbers wherever possible.
+  - The app treats the user like an adult; “data is the empathy”.
+
+--------------------------------
+FEATURES & SCREENS (COMPOSE NAV GRAPH)
+--------------------------------
+
+Model the app as composable “features” and wire them via Navigation Compose:
+
+TABS: NOW, TODAY, CAPTURE, PROFILE.
+
+PLUS: initial onboarding flow and focus-session flow.
+
+1. LOGIN FLOW
+   - Single minimal Login screen:
+     - SEIUN wordmark.
+     - Tagline like: “A performance OS for your brain.”
+     - Email/password form and “Continue with Google” (you can stub auth; focus on UI and flow).
+   - Dark background, subtle gold glow, no decorative imagery.
+
+2. ONBOARDING – CONNECT (HEALTH CONNECT PERMISSIONS)
+   - Explain in plain language what SEIUN will read via Health Connect:
+     - Sleep sessions and sleep stages.
+     - Heart rate / HRV where available.
+     - Resting HR, respiratory rate where available.
+     - Steps and general activity.
+   - Show a list of permissions with toggles and small info text.
+   - Use Health Connect APIs to:
+     - Check availability and version.
+     - Request required permissions.
+     - Handle the case where Health Connect isn’t installed (show CTA to install).
+
+3. ONBOARDING – BASELINE (COMPUTE PERSONAL BASELINES)
+   - After permissions, show a “Computing your baselines…” screen:
+     - Query recent Health Connect data (e.g., last 14–30 days where possible).
+     - Compute:
+       - HRV baseline (or approximate).
+       - Average sleep duration.
+       - Basic sleep architecture vs baseline (e.g., deep %).
+       - Average resting HR.
+       - Activity pattern (rough).
+       - Chronotype classification (morning / intermediate / evening).
+   - Animate these into a list of rows:
+     - Label + value + “from last N days”.
+   - If data is missing (no HRV, no stages), handle gracefully and mark as “will refine over time”.
+
+4. ONBOARDING – CALIBRATE (USER OVERRIDES)
+   - Let the user adjust:
+     - Preferred deep-work block length (e.g., 25 / 45 / 60 min).
+     - Target deep-work hours per day and per week.
+     - Relative weights for HRV vs sleep vs activity in readiness (sliders or discrete options).
+     - Thresholds for:
+       - When to call a day **Recovery**.
+       - When to call it **Depleted**.
+   - Save these to DataStore.
+   - When done, drop user into NOW tab with a basic suggestion.
+
+5. NOW TAB (INSTRUMENT PANEL HOME)
+   - This is the main “what can my brain do right now?” screen.
+   - Show:
+     - Big Cognitive Readiness Score (0–100).
+     - State label: PEAK / MAINTENANCE / RECOVERY / DEPLETED.
+     - 1–2 key metrics vs baseline (e.g., HRV today vs baseline, last night sleep vs target).
+   - Below, a **Next Task** section:
+     - One primary recommended task card:
+       - Title.
+       - Identity chip (Writer, Student, etc.).
+       - Motivational trigger chip (interest, challenge, novelty, urgency, identity).
+     - One or two smaller alternative task cards.
+   - Behavior:
+     - In PEAK, suggest deep-work tasks.
+     - In MAINTENANCE, mix deep/admin.
+     - In RECOVERY, suggest light tasks or cleanup.
+     - In DEPLETED, suggest tiny steps or rest; dim UI and avoid heavy prompts.
+   - Actions:
+     - Tap main card → start focus session.
+     - Tap alternate → set as main and start or inspect details.
+
+6. TODAY TAB (BIOLOGY-AWARE DAY PLANNER)
+   - At top, a **Day Arc**:
+     - 24-hour horizontal bar with segments for:
+       - Peak windows (for deep work).
+       - Secondary windows.
+       - Trough / nadir (for recovery).
+     - Colors: deep-work teal, recovery sage, neutral for normal.
+   - Below, a vertical list of **blocks**:
+     - Deep-work blocks (teal border or fill).
+     - Calendar events (stroke-only, no heavy fill).
+     - Recovery blocks (sage).
+   - You don’t need a full calendar integration yet; stub static events or a simple schedule.
+   - Let user:
+     - Tap a block to assign/change tasks.
+     - See clearly “what’s realistic today” based on readiness score and thresholds (cap total deep-work minutes on low-readiness days).
+
+7. CAPTURE TAB (INBOX FOR BRAIN DUMPS)
+   - Single capture field at top:
+     - “Dump what’s in your head” placeholder.
+     - Supports text input; optionally stub voice input using on-device speech later.
+   - Captured items appear in an “Unsorted” list.
+   - Each item:
+     - Swipe right: **Process** → show a minimal sheet to:
+       - Turn it into a Task with identity + type + optional motivational tag.
+     - Swipe left: **Archive** (never delete).
+   - When 3+ unprocessed captures exist, show a gentle prompt:
+     - “Route these now? ~60 seconds.”
+     - Start a short, focused processing mode.
+
+8. PROFILE TAB (PERFORMANCE & IDENTITY)
+   - Show:
+     - Weekly deep-work vs target bar chart.
+     - Readiness trend line for last 7–14 days.
+     - Identity-based horizontal bars (e.g., Writer, Student, Founder) filled by time investment.
+   - Show Focus Credits (FC):
+     - 1 FC per completed focus minute, multiplied by a quality factor (simple for v1).
+   - “Insight Store”:
+     - Redeem FC for:
+       - Insight reports (e.g., “Best conditions for deep work”, “Chronotype drift”, “Your most productive hours”).
+     - For v1, stub these as generated summary screens based on existing data, no remote AI.
+   - Arcade entry:
+     - A card that opens the ARCADE section.
+
+9. FOCUS SESSION FLOW (FOREGROUND SERVICE + UI)
+   - Start from NOW or TODAY.
+   - ACTIVE session screen:
+     - Pure dark background.
+     - Identity label at top (tiny).
+     - Task title in serif display.
+     - Large mono timer.
+     - Circular progress ring.
+     - A single control row at bottom: pause/stop.
+   - On pause or early exit:
+     - Show **Return-Point Sheet**:
+       - Autogenerated “where you stopped” (just a short description or last step).
+       - Required “Next tiny step” text field.
+       - Optional emotion tag (“stressed / bored / overwhelmed / fine”).
+     - Save as ReturnPoint linked to session and task.
+   - On completion:
+     - Show summary:
+       - Duration vs planned.
+       - Simple quality score.
+       - FC earned.
+     - Occasionally (variable ratio) surface insight or small reward text.
+   - Keep an ongoing notification showing task name & remaining time; allow quick pause/stop from notification.
+
+--------------------------------
+DATA & LOGIC LAYERS
+--------------------------------
+
+Define clear data models in Kotlin:
+
+- `Task`:
+  - id, title, note.
+  - identityTags: list of strings.
+  - motivationalTags: list of strings (interest, challenge, novelty, urgency, identity).
+  - type: DEEP, LIGHT, ADMIN, RECOVERY.
+  - anchoredFrom / anchoredTo (optional time range for fixed events).
+  - repeat / habit flags (optional).
+- `Session`:
+  - id, taskId.
+  - startTime, endTime (nullable until complete).
+  - plannedDuration.
+  - actualDuration.
+  - stateAtStart (PEAK/…).
+  - readinessAtStart.
+  - qualityScore.
+- `ReturnPoint`:
+  - id, sessionId, taskId.
+  - createdAt.
+  - whereStopped (auto text).
+  - nextTinyStep.
+  - emotionTag (optional).
+- `ReadinessSnapshot`:
+  - timestamp.
+  - score0to100.
+  - raw metrics:
+    - hrvToday vs baseline.
+    - sleepLastNight vs average.
+    - restingHR vs baseline.
+    - activityToday vs baseline.
+  - state (PEAK / MAINTENANCE / RECOVERY / DEPLETED).
+- `Chronotype`:
+  - classification: MORNING / INTERMEDIATE / EVENING.
+  - estimatedPeakWindow: a time range.
+
+Implement core logic classes:
+
+- `ReadinessCalculator`:
+  - Takes configuration + Health Connect data.
+  - Outputs `ReadinessSnapshot`.
+  - Uses approximate weights:
+    - HRV ~40%.
+    - Sleep quantity + quality ~40%.
+    - Resting HR + steps ~20%.
+  - Handles “not enough data yet” with conservative defaults.
+
+- `CognitiveStateClassifier`:
+  - Maps readiness + recent load into PEAK / MAINTENANCE / RECOVERY / DEPLETED.
+  - User can override for today; log overrides for learning.
+
+- `ChronotypeEstimator`:
+  - Uses recent sleep sessions to classify chronotype.
+  - Provides likely peak window.
+
+- `TaskSuggestionEngine`:
+  - Given state, time, chronotype, and tasks, returns:
+    - One primary task.
+    - One or two alternates.
+  - Priority rules:
+    - Deep work during peak.
+    - Admin in maintenance windows.
+    - Recovery tasks during troughs or low readiness.
+    - Identity-nourishing tasks get preference over pure admin.
+
+- `ResetManager`:
+  - Detects many overdue tasks or long gaps in use.
+  - On next launch, offers “Reset / Forgive” flows:
+    - Archive or defer tasks.
+    - Rebuild a realistic plan based on current readiness and capacity.
+
+--------------------------------
+DESIGN SYSTEM (COMPOSE THEME)
+--------------------------------
+
+Implement a cohesive theme:
+
+- Colors (approximate, you define constants):
+  - backgroundObsidian = #141418
+  - surfaceDark = #1C1C22
+  - dividerGray = #252530
+  - textPrimary = #FFFFFF
+  - textSecondary = #8A8A9A
+  - accentGold = #C8A96E   (Peak, CTAs)
+  - stateRecoverySage = #8FA687
+  - stateDepletedClay = #8B7B6B
+  - stateFocusTeal = #7B9EA8
+  - stateFlowViolet = #A89BFF
+- Typography:
+  - Display: Shippori Mincho (or similar serif) for headings.
+  - Body: DM Sans / Inter style for body & UI.
+  - Numbers: JetBrains Mono for timers, scores, metrics.
+- Layout:
+  - 4dp spacing scale (4, 8, 12, 16, 24, 32…).
+  - Rounded corners but not bubbly—consistent radii per component.
+- Motion:
+  - Use Compose animations only where they carry meaning:
+    - State change, session start/stop, insights appearing.
+  - Respect user’s “reduce motion” preferences.
+
+--------------------------------
+ARCADE (INITIAL VERSION)
+--------------------------------
+
+Arcade is integrated, not a separate app. For v1:
+
+- Place ARCADE as a nested screen inside PROFILE.
+- Implement at least:
+
+1. **Nebula (read-only V1)**:
+   - Visualize each completed focus session as a dot in a 2D/3D-like field (Compose Canvas is fine).
+   - Color by cognitive state, size/brightness by session duration/quality.
+   - Allow pan/zoom.
+   - Tapping a dot shows the session summary.
+
+2. **Clock (time estimation training)**:
+   - Show a target duration (e.g., 20s, 60s).
+   - User taps Start, then Stop when they feel the duration has elapsed.
+   - No visible timer.
+   - Show result (actual vs target), and maintain a simple bias metric over time.
+   - Available mainly during Recovery/Depleted states.
+
+- Arcade rules:
+  - Track play time; cap FC earnings from arcade at e.g. 30 min/day.
+  - After cap, games playable but no extra FC.
+  - No casino aesthetics; keep consistent with SEIUN’s dark, precise style.
+
+--------------------------------
+IMPLEMENTATION STYLE & EXPECTATIONS
+--------------------------------
+
+- Use idiomatic Kotlin & Compose:
+  - Hoist state properly.
+  - Keep side effects in view models or dedicated controllers.
+- Structure code into modules or at least packages:
+  - `core` (models, repositories, readiness/chronotype logic).
+  - `feature_now`, `feature_today`, `feature_capture`, `feature_profile`, `feature_focus`, `feature_arcade`, `feature_onboarding`.
+- Provide:
+  - Fake/mock Health Connect repository for running in an emulator.
+  - Sample seed data for tasks and sessions.
+- No server or Firebase dependency for v1. Everything is on-device and offline-friendly.
+
+Start by creating the project and theme, then:
+
+1. Scaffold navigation and bottom bar tabs with placeholder composables.
+2. Implement the NOW and TODAY features end-to-end with fake data.
+3. Wire Health Connect (behind an interface) and switch from fake to real data where possible.
+4. Implement CAPTURE and PROFILE.
+5. Implement the focus session flow and foreground service.
+6. Implement minimal Nebula and Clock arcade games.
+7. Add basic unit tests for readiness calculation, state classification, and task suggestion logic.
+
+Generate all necessary Kotlin/Compose code, data classes, repositories, and composables so I can open this in Android Studio, run it on an emulator, and see a working SEIUN prototype end-to-end.
