@@ -133,7 +133,7 @@ export default function TodayTab() {
                     onPress={() => assigningBlockId && handleAssignTask(assigningBlockId, item.id)}
                   >
                     <Text style={styles.modalTaskTitle}>{item.title}</Text>
-                    <Text style={styles.modalTaskMeta}>{item.estimatedMinutes}m</Text>
+                    <Text style={styles.modalTaskMeta}>{item.type}</Text>
                   </Pressable>
                 )}
               />
