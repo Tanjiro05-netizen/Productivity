@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { View, Text, StyleSheet, Pressable, TextInput, Modal } from "react-native";
+import { View, Text, StyleSheet, Pressable, TextInput, Modal, Platform } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -7,6 +7,18 @@ import Svg, { Circle } from "react-native-svg";
 import { useApp } from "@/context/AppContext";
 import { calculateFocusCredits, getStateColor } from "@/lib/engine";
 import type { EmotionTag, ReturnPoint, Session } from "@/constants/types";
+
+function scheduleLocalNotification(title: string, body: string, _delaySeconds: number): void {
+  if (Platform.OS === "web") {
+    console.log(`[Notification Stub] ${title}: ${body} (in ${_delaySeconds}s)`);
+    return;
+  }
+  console.log(`[Notification Stub] Scheduled: "${title}" - "${body}" in ${_delaySeconds}s`);
+}
+
+function cancelAllNotifications(): void {
+  console.log("[Notification Stub] All scheduled notifications cancelled");
+}
 
 export default function FocusSessionScreen() {
   const insets = useSafeAreaInsets();
@@ -35,6 +47,11 @@ export default function FocusSessionScreen() {
 
   useEffect(() => {
     if (!isPaused && !isComplete) {
+      scheduleLocalNotification(
+        "Focus Session Complete",
+        `Great work on "${task?.title ?? "your task"}"!`,
+        totalSeconds - elapsed
+      );
       intervalRef.current = setInterval(() => {
         setElapsed((prev) => {
           if (prev + 1 >= totalSeconds) {
@@ -48,6 +65,7 @@ export default function FocusSessionScreen() {
     }
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
+      cancelAllNotifications();
     };
   }, [isPaused, isComplete, totalSeconds]);
 

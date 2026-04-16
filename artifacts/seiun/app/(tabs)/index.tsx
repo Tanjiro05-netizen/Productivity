@@ -10,11 +10,11 @@ import { suggestTasks, shouldShowResetFlow } from "@/lib/engine";
 
 export default function NowTab() {
   const insets = useSafeAreaInsets();
-  const { readiness, tasks, chronotype, preferences } = useApp();
+  const { readiness, tasks, chronotype, preferences, resetBacklog, deferBacklog, resetToday, lastOpenedAt } = useApp();
 
   const currentHour = new Date().getHours() + new Date().getMinutes() / 60;
   const { primary, alternates } = suggestTasks(tasks, readiness.state, currentHour, chronotype);
-  const needsReset = shouldShowResetFlow(tasks);
+  const needsReset = shouldShowResetFlow(tasks, lastOpenedAt);
 
   const handleStartSession = (taskId: string) => {
     router.push({ pathname: "/focus-session", params: { taskId } });
@@ -58,13 +58,13 @@ export default function NowTab() {
           <Text style={styles.resetTitle}>Looks like things piled up.</Text>
           <Text style={styles.resetSub}>No judgment. Want to clear the deck and plan from here?</Text>
           <View style={styles.resetActions}>
-            <Pressable style={styles.resetBtn}>
+            <Pressable style={styles.resetBtn} onPress={resetToday}>
               <Text style={styles.resetBtnText}>Reset today</Text>
             </Pressable>
-            <Pressable style={styles.resetBtn}>
+            <Pressable style={styles.resetBtn} onPress={resetBacklog}>
               <Text style={styles.resetBtnText}>Forgive backlog</Text>
             </Pressable>
-            <Pressable style={[styles.resetBtn, styles.resetBtnPrimary]}>
+            <Pressable style={[styles.resetBtn, styles.resetBtnPrimary]} onPress={deferBacklog}>
               <Text style={styles.resetBtnPrimaryText}>Plan from here</Text>
             </Pressable>
           </View>

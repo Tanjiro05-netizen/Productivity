@@ -1,12 +1,12 @@
-import React from "react";
-import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
+import React, { useState } from "react";
+import { View, Text, StyleSheet, ScrollView, Pressable, Modal, FlatList } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useApp } from "@/context/AppContext";
 import { DayArc } from "@/components/DayArc";
 import { STUB_DAY_BLOCKS } from "@/lib/stubData";
 import { formatDuration } from "@/lib/engine";
-import type { DayBlock } from "@/constants/types";
+import type { DayBlock, SeiunTask } from "@/constants/types";
 
 const BLOCK_COLORS: Record<string, { bg: string; border: string; text: string }> = {
   deep: { bg: "rgba(123,158,168,0.1)", border: "#7B9EA8", text: "#7B9EA8" },
@@ -14,14 +14,17 @@ const BLOCK_COLORS: Record<string, { bg: string; border: string; text: string }>
   recovery: { bg: "rgba(143,166,135,0.1)", border: "#8FA687", text: "#8FA687" },
 };
 
-function BlockCard({ block }: { block: DayBlock }) {
+function BlockCard({ block, assignedTask, onAssign }: { block: DayBlock; assignedTask?: SeiunTask; onAssign: () => void }) {
   const colors = BLOCK_COLORS[block.type] || BLOCK_COLORS.calendar;
   const durationMin = (block.endHour - block.startHour) * 60;
   const startLabel = formatHour(block.startHour);
   const endLabel = formatHour(block.endHour);
 
   return (
-    <Pressable style={[styles.blockCard, { backgroundColor: colors.bg, borderColor: colors.border }]}>
+    <Pressable
+      style={[styles.blockCard, { backgroundColor: colors.bg, borderColor: colors.border }]}
+      onPress={block.type === "deep" ? onAssign : undefined}
+    >
       <View style={styles.blockTimeCol}>
         <Text style={styles.blockTime}>{startLabel}</Text>
         <Text style={styles.blockTimeDash}>|</Text>
@@ -29,6 +32,11 @@ function BlockCard({ block }: { block: DayBlock }) {
       </View>
       <View style={styles.blockContent}>
         <Text style={[styles.blockTitle, { color: colors.text }]}>{block.title}</Text>
+        {assignedTask ? (
+          <Text style={styles.blockAssigned} numberOfLines={1}>{assignedTask.title}</Text>
+        ) : block.type === "deep" ? (
+          <Text style={styles.blockTapHint}>Tap to assign task</Text>
+        ) : null}
         <Text style={styles.blockDuration}>{formatDuration(durationMin)}</Text>
       </View>
       <View style={[styles.blockTypeBadge, { backgroundColor: colors.border }]}>
@@ -48,10 +56,18 @@ function formatHour(h: number): string {
 
 export default function TodayTab() {
   const insets = useSafeAreaInsets();
-  const { readiness, chronotype, preferences } = useApp();
+  const { readiness, chronotype, preferences, tasks } = useApp();
+  const [blockAssignments, setBlockAssignments] = useState<Record<string, string>>({});
+  const [assigningBlockId, setAssigningBlockId] = useState<string | null>(null);
   const maxDeepMinutes = readiness.state === "DEPLETED" ? 30 : readiness.state === "RECOVERY" ? 90 : preferences.targetDeepWorkHoursDay * 60;
   const deepBlocks = STUB_DAY_BLOCKS.filter((b) => b.type === "deep");
   const totalDeepMin = deepBlocks.reduce((sum, b) => sum + (b.endHour - b.startHour) * 60, 0);
+  const availableTasks = tasks.filter((t) => !t.isCompleted && !t.isArchived);
+
+  const handleAssignTask = (blockId: string, taskId: string) => {
+    setBlockAssignments((prev) => ({ ...prev, [blockId]: taskId }));
+    setAssigningBlockId(null);
+  };
 
   return (
     <ScrollView
@@ -76,9 +92,18 @@ export default function TodayTab() {
 
       <Text style={styles.sectionTitle}>Schedule</Text>
 
-      {STUB_DAY_BLOCKS.map((block) => (
-        <BlockCard key={block.id} block={block} />
-      ))}
+      {STUB_DAY_BLOCKS.map((block) => {
+        const assignedTaskId = blockAssignments[block.id] || block.taskId;
+        const assignedTask = assignedTaskId ? tasks.find((t) => t.id === assignedTaskId) : undefined;
+        return (
+          <BlockCard
+            key={block.id}
+            block={block}
+            assignedTask={assignedTask}
+            onAssign={() => setAssigningBlockId(block.id)}
+          />
+        );
+      })}
 
       <View style={styles.spacer16} />
 
@@ -86,6 +111,36 @@ export default function TodayTab() {
         <Feather name="plus" size={16} color="#8A8A9A" />
         <Text style={styles.addBlockText}>Add block</Text>
       </Pressable>
+
+      <Modal visible={assigningBlockId !== null} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Assign Task</Text>
+              <Pressable onPress={() => setAssigningBlockId(null)}>
+                <Feather name="x" size={20} color="#8A8A9A" />
+              </Pressable>
+            </View>
+            {availableTasks.length === 0 ? (
+              <Text style={styles.modalEmpty}>No open tasks to assign</Text>
+            ) : (
+              <FlatList
+                data={availableTasks}
+                keyExtractor={(item) => item.id}
+                renderItem={({ item }) => (
+                  <Pressable
+                    style={styles.modalTaskRow}
+                    onPress={() => assigningBlockId && handleAssignTask(assigningBlockId, item.id)}
+                  >
+                    <Text style={styles.modalTaskTitle}>{item.title}</Text>
+                    <Text style={styles.modalTaskMeta}>{item.estimatedMinutes}m</Text>
+                  </Pressable>
+                )}
+              />
+            )}
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -176,6 +231,69 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontFamily: "DMSans_600SemiBold",
     letterSpacing: 0.5,
+  },
+  blockAssigned: {
+    color: "#C8A96E",
+    fontSize: 12,
+    fontFamily: "DMSans_500Medium",
+    marginTop: 2,
+  },
+  blockTapHint: {
+    color: "rgba(255,255,255,0.25)",
+    fontSize: 11,
+    fontFamily: "DMSans_400Regular",
+    fontStyle: "italic",
+    marginTop: 2,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    justifyContent: "flex-end",
+  },
+  modalContent: {
+    backgroundColor: "#1C1C22",
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 24,
+    maxHeight: 400,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  modalTitle: {
+    color: "#FFFFFF",
+    fontSize: 18,
+    fontFamily: "DMSans_600SemiBold",
+  },
+  modalEmpty: {
+    color: "#8A8A9A",
+    fontSize: 14,
+    fontFamily: "DMSans_400Regular",
+    textAlign: "center",
+    paddingVertical: 20,
+  },
+  modalTaskRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(255,255,255,0.06)",
+  },
+  modalTaskTitle: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontFamily: "DMSans_500Medium",
+    flex: 1,
+  },
+  modalTaskMeta: {
+    color: "#8A8A9A",
+    fontSize: 12,
+    fontFamily: "JetBrainsMono_300Light",
+    marginLeft: 12,
   },
   addBlock: {
     flexDirection: "row",

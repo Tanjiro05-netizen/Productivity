@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type {
   SeiunTask,
@@ -24,6 +24,7 @@ interface AppState {
   captures: CaptureItem[];
   chronotype: Chronotype;
   focusCredits: number;
+  lastOpenedAt: number | undefined;
   updatePreferences: (prefs: Partial<UserPreferences>) => Promise<void>;
   addTask: (task: SeiunTask) => void;
   updateTask: (id: string, updates: Partial<SeiunTask>) => void;
@@ -35,6 +36,8 @@ interface AppState {
   archiveCapture: (id: string) => void;
   addFocusCredits: (amount: number) => void;
   resetBacklog: () => void;
+  deferBacklog: () => void;
+  resetToday: () => void;
 }
 
 const AppContext = createContext<AppState | null>(null);
@@ -46,6 +49,10 @@ const STORAGE_KEYS = {
   sessions: "@seiun_sessions",
   returnPoints: "@seiun_return_points",
   captures: "@seiun_captures",
+  readiness: "@seiun_readiness",
+  readinessHistory: "@seiun_readiness_history",
+  chronotype: "@seiun_chronotype",
+  lastOpenedAt: "@seiun_last_opened_at",
 } as const;
 
 async function persistJson<T>(key: string, value: T): Promise<void> {
@@ -69,35 +76,34 @@ async function loadJson<T>(key: string): Promise<T | null> {
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [preferences, setPreferences] = useState<UserPreferences>(DEFAULT_PREFERENCES);
-  const [readiness] = useState<ReadinessSnapshot>(STUB_READINESS);
-  const [readinessHistory] = useState<ReadinessSnapshot[]>(STUB_READINESS_HISTORY);
+  const [readiness, setReadiness] = useState<ReadinessSnapshot>(STUB_READINESS);
+  const [readinessHistory, setReadinessHistory] = useState<ReadinessSnapshot[]>(STUB_READINESS_HISTORY);
   const [tasks, setTasks] = useState<SeiunTask[]>(STUB_TASKS);
   const [sessions, setSessions] = useState<Session[]>(STUB_SESSIONS);
   const [returnPoints, setReturnPoints] = useState<ReturnPoint[]>([]);
   const [captures, setCaptures] = useState<CaptureItem[]>(STUB_CAPTURES);
   const [focusCredits, setFocusCredits] = useState(1240);
-  const [chronotype] = useState<Chronotype>(estimateChronotype(7.5));
-
-  const tasksRef = useRef(tasks);
-  const sessionsRef = useRef(sessions);
-  const returnPointsRef = useRef(returnPoints);
-  const capturesRef = useRef(captures);
-
-  tasksRef.current = tasks;
-  sessionsRef.current = sessions;
-  returnPointsRef.current = returnPoints;
-  capturesRef.current = captures;
+  const [chronotype, setChronotype] = useState<Chronotype>(estimateChronotype(7.5));
+  const [lastOpenedAt, setLastOpenedAt] = useState<number | undefined>(undefined);
 
   useEffect(() => {
     (async () => {
       try {
-        const [storedPrefs, storedCredits, storedTasks, storedSessions, storedRPs, storedCaptures] = await Promise.all([
+        const [
+          storedPrefs, storedCredits, storedTasks, storedSessions,
+          storedRPs, storedCaptures, storedReadiness, storedHistory,
+          storedChronotype, storedLastOpened,
+        ] = await Promise.all([
           loadJson<UserPreferences>(STORAGE_KEYS.preferences),
           AsyncStorage.getItem(STORAGE_KEYS.credits),
           loadJson<SeiunTask[]>(STORAGE_KEYS.tasks),
           loadJson<Session[]>(STORAGE_KEYS.sessions),
           loadJson<ReturnPoint[]>(STORAGE_KEYS.returnPoints),
           loadJson<CaptureItem[]>(STORAGE_KEYS.captures),
+          loadJson<ReadinessSnapshot>(STORAGE_KEYS.readiness),
+          loadJson<ReadinessSnapshot[]>(STORAGE_KEYS.readinessHistory),
+          loadJson<Chronotype>(STORAGE_KEYS.chronotype),
+          AsyncStorage.getItem(STORAGE_KEYS.lastOpenedAt),
         ]);
 
         if (storedPrefs && typeof storedPrefs === "object") {
@@ -119,6 +125,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (Array.isArray(storedCaptures) && storedCaptures.length > 0) {
           setCaptures(storedCaptures);
         }
+        if (storedReadiness && typeof storedReadiness === "object") {
+          setReadiness(storedReadiness);
+        }
+        if (Array.isArray(storedHistory) && storedHistory.length > 0) {
+          setReadinessHistory(storedHistory);
+        }
+        if (storedChronotype && typeof storedChronotype === "object") {
+          setChronotype(storedChronotype);
+        }
+        if (storedLastOpened) {
+          const ts = parseInt(storedLastOpened, 10);
+          if (!isNaN(ts)) setLastOpenedAt(ts);
+        }
+
+        persistJson(STORAGE_KEYS.readiness, STUB_READINESS);
+        persistJson(STORAGE_KEYS.readinessHistory, STUB_READINESS_HISTORY);
+        persistJson(STORAGE_KEYS.chronotype, estimateChronotype(7.5));
+        await AsyncStorage.setItem(STORAGE_KEYS.lastOpenedAt, Date.now().toString());
       } catch (e) {
         console.warn("Failed to load app state from storage:", e);
       }
@@ -223,6 +247,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const deferBacklog = useCallback(() => {
+    setTasks((prev) => {
+      const next = prev.map((t) => {
+        if (t.isCompleted || t.isArchived) return t;
+        return { ...t, updatedAt: Date.now() };
+      });
+      persistJson(STORAGE_KEYS.tasks, next);
+      return next;
+    });
+  }, []);
+
+  const resetToday = useCallback(() => {
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const todayMs = todayStart.getTime();
+    setTasks((prev) => {
+      const next = prev.map((t) => {
+        if (t.isCompleted || t.isArchived) return t;
+        if (t.updatedAt >= todayMs) return { ...t, isArchived: true, updatedAt: Date.now() };
+        return t;
+      });
+      persistJson(STORAGE_KEYS.tasks, next);
+      return next;
+    });
+  }, []);
+
   return (
     <AppContext.Provider
       value={{
@@ -247,6 +297,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         archiveCapture,
         addFocusCredits,
         resetBacklog,
+        deferBacklog,
+        resetToday,
+        lastOpenedAt,
       }}
     >
       {children}

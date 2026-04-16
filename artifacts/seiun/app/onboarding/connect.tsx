@@ -58,6 +58,15 @@ export default function ConnectScreen() {
         </Text>
       </View>
 
+      <View style={styles.spacer16} />
+
+      <View style={styles.fallbackBox}>
+        <Feather name="alert-circle" size={16} color="#C8A96E" />
+        <Text style={styles.fallbackText}>
+          Health Connect not available? SEIUN will use stubbed biometric data until a wearable is connected.
+        </Text>
+      </View>
+
       <View style={styles.spacer32} />
 
       <Pressable
@@ -70,7 +79,7 @@ export default function ConnectScreen() {
       </Pressable>
 
       <Pressable style={styles.skipButton} onPress={() => router.push("/onboarding/baseline")}>
-        <Text style={styles.skipText}>Skip for now</Text>
+        <Text style={styles.skipText}>Use Stub Data Instead</Text>
       </Pressable>
     </ScrollView>
   );
@@ -101,6 +110,7 @@ const styles = StyleSheet.create({
     fontFamily: "DMSans_400Regular",
     lineHeight: 22,
   },
+  spacer16: { height: 16 },
   spacer32: { height: 32 },
   permRow: {
     flexDirection: "row",
@@ -143,6 +153,21 @@ const styles = StyleSheet.create({
   infoText: {
     flex: 1,
     color: "#8FA687",
+    fontSize: 13,
+    fontFamily: "DMSans_400Regular",
+    lineHeight: 18,
+  },
+  fallbackBox: {
+    flexDirection: "row",
+    backgroundColor: "rgba(200,169,110,0.08)",
+    borderRadius: 10,
+    padding: 14,
+    gap: 10,
+    alignItems: "flex-start",
+  },
+  fallbackText: {
+    flex: 1,
+    color: "#C8A96E",
     fontSize: 13,
     fontFamily: "DMSans_400Regular",
     lineHeight: 18,
