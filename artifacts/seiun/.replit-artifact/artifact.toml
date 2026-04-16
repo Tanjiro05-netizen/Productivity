@@ -1,0 +1,27 @@
+kind = "mobile"
+previewPath = "/seiun/"
+title = "SEIUN"
+version = "1.0.0"
+id = "artifacts/seiun"
+router = "expo-domain"
+
+[[integratedSkills]]
+name = "expo"
+version = "1.0.0"
+
+[[services]]
+ensurePreviewReachable = "/status"
+name = "expo"
+paths = [ "/seiun/" ]
+localPort = 18439
+
+[services.development]
+run = "pnpm --filter @workspace/seiun run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/seiun", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/seiun", "run", "serve" ]
+
+[services.env]
+PORT = "18439"
+BASE_PATH = "/seiun/"

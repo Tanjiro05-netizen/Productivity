@@ -1,0 +1,197 @@
+import React from "react";
+import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Feather } from "@expo/vector-icons";
+import { useApp } from "@/context/AppContext";
+import { DayArc } from "@/components/DayArc";
+import { STUB_DAY_BLOCKS } from "@/lib/stubData";
+import { formatDuration } from "@/lib/engine";
+import type { DayBlock } from "@/constants/types";
+
+const BLOCK_COLORS: Record<string, { bg: string; border: string; text: string }> = {
+  deep: { bg: "rgba(123,158,168,0.1)", border: "#7B9EA8", text: "#7B9EA8" },
+  calendar: { bg: "transparent", border: "rgba(255,255,255,0.15)", text: "#8A8A9A" },
+  recovery: { bg: "rgba(143,166,135,0.1)", border: "#8FA687", text: "#8FA687" },
+};
+
+function BlockCard({ block }: { block: DayBlock }) {
+  const colors = BLOCK_COLORS[block.type] || BLOCK_COLORS.calendar;
+  const durationMin = (block.endHour - block.startHour) * 60;
+  const startLabel = formatHour(block.startHour);
+  const endLabel = formatHour(block.endHour);
+
+  return (
+    <Pressable style={[styles.blockCard, { backgroundColor: colors.bg, borderColor: colors.border }]}>
+      <View style={styles.blockTimeCol}>
+        <Text style={styles.blockTime}>{startLabel}</Text>
+        <Text style={styles.blockTimeDash}>|</Text>
+        <Text style={styles.blockTime}>{endLabel}</Text>
+      </View>
+      <View style={styles.blockContent}>
+        <Text style={[styles.blockTitle, { color: colors.text }]}>{block.title}</Text>
+        <Text style={styles.blockDuration}>{formatDuration(durationMin)}</Text>
+      </View>
+      <View style={[styles.blockTypeBadge, { backgroundColor: colors.border }]}>
+        <Text style={styles.blockTypeText}>{block.type.toUpperCase()}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+function formatHour(h: number): string {
+  const hour = Math.floor(h);
+  const min = Math.round((h - hour) * 60);
+  const ampm = hour >= 12 ? "PM" : "AM";
+  const h12 = hour > 12 ? hour - 12 : hour === 0 ? 12 : hour;
+  return min > 0 ? `${h12}:${min.toString().padStart(2, "0")} ${ampm}` : `${h12} ${ampm}`;
+}
+
+export default function TodayTab() {
+  const insets = useSafeAreaInsets();
+  const { readiness, chronotype, preferences } = useApp();
+  const maxDeepMinutes = readiness.state === "DEPLETED" ? 30 : readiness.state === "RECOVERY" ? 90 : preferences.targetDeepWorkHoursDay * 60;
+  const deepBlocks = STUB_DAY_BLOCKS.filter((b) => b.type === "deep");
+  const totalDeepMin = deepBlocks.reduce((sum, b) => sum + (b.endHour - b.startHour) * 60, 0);
+
+  return (
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: 120 }}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={styles.headerRow}>
+        <Text style={styles.headerTitle}>Today</Text>
+        <View style={styles.capacityBadge}>
+          <Text style={styles.capacityText}>
+            {Math.round(totalDeepMin)}m / {Math.round(maxDeepMinutes)}m deep
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.spacer16} />
+
+      <DayArc chronotype={chronotype} />
+
+      <View style={styles.spacer16} />
+
+      <Text style={styles.sectionTitle}>Schedule</Text>
+
+      {STUB_DAY_BLOCKS.map((block) => (
+        <BlockCard key={block.id} block={block} />
+      ))}
+
+      <View style={styles.spacer16} />
+
+      <Pressable style={styles.addBlock}>
+        <Feather name="plus" size={16} color="#8A8A9A" />
+        <Text style={styles.addBlockText}>Add block</Text>
+      </Pressable>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: "#141418",
+  },
+  headerRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 24,
+  },
+  headerTitle: {
+    color: "#FFFFFF",
+    fontSize: 28,
+    fontFamily: "ShipporiMincho_700Bold",
+  },
+  capacityBadge: {
+    backgroundColor: "#1C1C22",
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.08)",
+  },
+  capacityText: {
+    color: "#8A8A9A",
+    fontSize: 11,
+    fontFamily: "JetBrainsMono_300Light",
+  },
+  spacer16: { height: 16 },
+  sectionTitle: {
+    color: "#8A8A9A",
+    fontSize: 12,
+    fontFamily: "DMSans_500Medium",
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    paddingHorizontal: 24,
+    marginBottom: 12,
+  },
+  blockCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginHorizontal: 24,
+    marginBottom: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 14,
+  },
+  blockTimeCol: {
+    width: 60,
+    alignItems: "center",
+    marginRight: 12,
+  },
+  blockTime: {
+    color: "#8A8A9A",
+    fontSize: 10,
+    fontFamily: "JetBrainsMono_300Light",
+  },
+  blockTimeDash: {
+    color: "rgba(255,255,255,0.15)",
+    fontSize: 10,
+    marginVertical: 1,
+  },
+  blockContent: {
+    flex: 1,
+  },
+  blockTitle: {
+    fontSize: 14,
+    fontFamily: "DMSans_500Medium",
+  },
+  blockDuration: {
+    color: "#8A8A9A",
+    fontSize: 11,
+    fontFamily: "JetBrainsMono_300Light",
+    marginTop: 2,
+  },
+  blockTypeBadge: {
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  blockTypeText: {
+    color: "#141418",
+    fontSize: 9,
+    fontFamily: "DMSans_600SemiBold",
+    letterSpacing: 0.5,
+  },
+  addBlock: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    marginHorizontal: 24,
+    paddingVertical: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: "rgba(255,255,255,0.1)",
+  },
+  addBlockText: {
+    color: "#8A8A9A",
+    fontSize: 13,
+    fontFamily: "DMSans_400Regular",
+  },
+});
