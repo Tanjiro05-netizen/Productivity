@@ -136,8 +136,8 @@ export function suggestTasks(
 }
 
 export function shouldShowResetFlow(tasks: SeiunTask[], lastOpenedAt?: number): boolean {
-  const overdue = tasks.filter((t) => !t.isCompleted && !t.isArchived);
-  if (overdue.length >= 8) return true;
+  const open = tasks.filter((t) => !t.isCompleted && !t.isArchived);
+  if (open.length >= 3) return true;
   if (lastOpenedAt && Date.now() - lastOpenedAt > 7 * 86400000) return true;
   return false;
 }

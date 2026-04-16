@@ -97,6 +97,8 @@ export interface DayBlock {
   taskId?: string;
 }
 
+export type ArcadeIconName = "aperture" | "clock" | "radio" | "target" | "layers" | "activity";
+
 export interface ArcadeGame {
   id: string;
   name: string;
@@ -107,7 +109,7 @@ export interface ArcadeGame {
   minNK: number;
   maxNK: number;
   availableStates: CognitiveState[];
-  icon: string;
+  icon: ArcadeIconName;
 }
 
 export const DEFAULT_PREFERENCES: UserPreferences = {

@@ -11,7 +11,7 @@ function GameCard({ game, isAvailable, isFeatured }: { game: ArcadeGame; isAvail
   return (
     <Pressable style={[styles.gameCard, isFeatured && styles.featuredCard, !isAvailable && styles.unavailableCard]}>
       <View style={styles.gameIconContainer}>
-        <Feather name={game.icon as any} size={22} color={isAvailable ? "#C8A96E" : "#8A8A9A"} />
+        <Feather name={game.icon} size={22} color={isAvailable ? "#C8A96E" : "#8A8A9A"} />
       </View>
       <Text style={[styles.gameName, !isAvailable && styles.dimText]}>{game.name}</Text>
       <Text style={[styles.gameJapanese, !isAvailable && styles.dimText]}>{game.japaneseName}</Text>

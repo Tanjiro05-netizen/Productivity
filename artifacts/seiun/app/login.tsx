@@ -108,6 +108,18 @@ export default function LoginScreen() {
           <Feather name="smartphone" size={18} color="#FFFFFF" style={{ marginRight: 10 }} />
           <Text style={styles.socialText}>Sign in with Google</Text>
         </Pressable>
+
+        <View style={styles.spacer12} />
+
+        <Pressable
+          testID="apple-sign-in"
+          role="button"
+          style={({ pressed }) => [styles.socialButton, pressed && { opacity: 0.85 }]}
+          onPress={() => router.replace("/onboarding/connect")}
+        >
+          <Feather name="command" size={18} color="#FFFFFF" style={{ marginRight: 10 }} />
+          <Text style={styles.socialText}>Sign in with Apple</Text>
+        </Pressable>
       </View>
 
       <View style={styles.bottomSection}>
@@ -165,6 +177,7 @@ const styles = StyleSheet.create({
   spacer48: { height: 48 },
   spacer32: { height: 32 },
   spacer24: { height: 24 },
+  spacer12: { height: 12 },
   formSection: {
     flex: 1,
   },

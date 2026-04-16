@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type {
   SeiunTask,
@@ -11,7 +11,7 @@ import type {
 } from "@/constants/types";
 import { DEFAULT_PREFERENCES } from "@/constants/types";
 import { STUB_READINESS, STUB_READINESS_HISTORY, STUB_TASKS, STUB_SESSIONS, STUB_CAPTURES } from "@/lib/stubData";
-import { estimateChronotype, suggestTasks, calculateFocusCredits } from "@/lib/engine";
+import { estimateChronotype } from "@/lib/engine";
 
 interface AppState {
   isLoading: boolean;
@@ -39,8 +39,32 @@ interface AppState {
 
 const AppContext = createContext<AppState | null>(null);
 
-const PREFS_KEY = "@seiun_preferences";
-const CREDITS_KEY = "@seiun_focus_credits";
+const STORAGE_KEYS = {
+  preferences: "@seiun_preferences",
+  credits: "@seiun_focus_credits",
+  tasks: "@seiun_tasks",
+  sessions: "@seiun_sessions",
+  returnPoints: "@seiun_return_points",
+  captures: "@seiun_captures",
+} as const;
+
+async function persistJson<T>(key: string, value: T): Promise<void> {
+  try {
+    await AsyncStorage.setItem(key, JSON.stringify(value));
+  } catch (e) {
+    console.warn(`Failed to persist ${key}:`, e);
+  }
+}
+
+async function loadJson<T>(key: string): Promise<T | null> {
+  try {
+    const raw = await AsyncStorage.getItem(key);
+    if (raw) return JSON.parse(raw) as T;
+  } catch (e) {
+    console.warn(`Failed to load ${key}:`, e);
+  }
+  return null;
+}
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
@@ -54,21 +78,49 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [focusCredits, setFocusCredits] = useState(1240);
   const [chronotype] = useState<Chronotype>(estimateChronotype(7.5));
 
+  const tasksRef = useRef(tasks);
+  const sessionsRef = useRef(sessions);
+  const returnPointsRef = useRef(returnPoints);
+  const capturesRef = useRef(captures);
+
+  tasksRef.current = tasks;
+  sessionsRef.current = sessions;
+  returnPointsRef.current = returnPoints;
+  capturesRef.current = captures;
+
   useEffect(() => {
     (async () => {
       try {
-        const stored = await AsyncStorage.getItem(PREFS_KEY);
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (parsed && typeof parsed === "object") setPreferences((prev) => ({ ...prev, ...parsed }));
+        const [storedPrefs, storedCredits, storedTasks, storedSessions, storedRPs, storedCaptures] = await Promise.all([
+          loadJson<UserPreferences>(STORAGE_KEYS.preferences),
+          AsyncStorage.getItem(STORAGE_KEYS.credits),
+          loadJson<SeiunTask[]>(STORAGE_KEYS.tasks),
+          loadJson<Session[]>(STORAGE_KEYS.sessions),
+          loadJson<ReturnPoint[]>(STORAGE_KEYS.returnPoints),
+          loadJson<CaptureItem[]>(STORAGE_KEYS.captures),
+        ]);
+
+        if (storedPrefs && typeof storedPrefs === "object") {
+          setPreferences((prev) => ({ ...prev, ...storedPrefs }));
         }
-        const credits = await AsyncStorage.getItem(CREDITS_KEY);
-        if (credits) {
-          const val = parseInt(credits, 10);
+        if (storedCredits) {
+          const val = parseInt(storedCredits, 10);
           if (!isNaN(val)) setFocusCredits(val);
         }
+        if (Array.isArray(storedTasks) && storedTasks.length > 0) {
+          setTasks(storedTasks);
+        }
+        if (Array.isArray(storedSessions) && storedSessions.length > 0) {
+          setSessions(storedSessions);
+        }
+        if (Array.isArray(storedRPs)) {
+          setReturnPoints(storedRPs);
+        }
+        if (Array.isArray(storedCaptures) && storedCaptures.length > 0) {
+          setCaptures(storedCaptures);
+        }
       } catch (e) {
-        console.warn("Failed to load preferences from storage:", e);
+        console.warn("Failed to load app state from storage:", e);
       }
       setIsLoading(false);
     })();
@@ -77,29 +129,49 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const updatePreferences = useCallback(async (updates: Partial<UserPreferences>) => {
     setPreferences((prev) => {
       const next = { ...prev, ...updates };
-      AsyncStorage.setItem(PREFS_KEY, JSON.stringify(next));
+      persistJson(STORAGE_KEYS.preferences, next);
       return next;
     });
   }, []);
 
   const addTask = useCallback((task: SeiunTask) => {
-    setTasks((prev) => [task, ...prev]);
+    setTasks((prev) => {
+      const next = [task, ...prev];
+      persistJson(STORAGE_KEYS.tasks, next);
+      return next;
+    });
   }, []);
 
   const updateTask = useCallback((id: string, updates: Partial<SeiunTask>) => {
-    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, ...updates, updatedAt: Date.now() } : t)));
+    setTasks((prev) => {
+      const next = prev.map((t) => (t.id === id ? { ...t, ...updates, updatedAt: Date.now() } : t));
+      persistJson(STORAGE_KEYS.tasks, next);
+      return next;
+    });
   }, []);
 
   const deleteTask = useCallback((id: string) => {
-    setTasks((prev) => prev.filter((t) => t.id !== id));
+    setTasks((prev) => {
+      const next = prev.filter((t) => t.id !== id);
+      persistJson(STORAGE_KEYS.tasks, next);
+      return next;
+    });
   }, []);
 
   const addSession = useCallback((session: Session) => {
-    setSessions((prev) => [session, ...prev]);
+    setSessions((prev) => {
+      const next = [session, ...prev];
+      persistJson(STORAGE_KEYS.sessions, next);
+      return next;
+    });
   }, []);
 
   const addReturnPoint = useCallback((rp: ReturnPoint) => {
-    setReturnPoints((prev) => [rp, ...prev]);
+    setReturnPoints((prev) => {
+      const next = [rp, ...prev];
+      persistJson(STORAGE_KEYS.returnPoints, next);
+      return next;
+    });
   }, []);
 
   const addCapture = useCallback((text: string) => {
@@ -110,29 +182,45 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       isProcessed: false,
       isArchived: false,
     };
-    setCaptures((prev) => [item, ...prev]);
+    setCaptures((prev) => {
+      const next = [item, ...prev];
+      persistJson(STORAGE_KEYS.captures, next);
+      return next;
+    });
   }, []);
 
   const processCapture = useCallback((id: string) => {
-    setCaptures((prev) => prev.map((c) => (c.id === id ? { ...c, isProcessed: true } : c)));
+    setCaptures((prev) => {
+      const next = prev.map((c) => (c.id === id ? { ...c, isProcessed: true } : c));
+      persistJson(STORAGE_KEYS.captures, next);
+      return next;
+    });
   }, []);
 
   const archiveCapture = useCallback((id: string) => {
-    setCaptures((prev) => prev.map((c) => (c.id === id ? { ...c, isArchived: true } : c)));
+    setCaptures((prev) => {
+      const next = prev.map((c) => (c.id === id ? { ...c, isArchived: true } : c));
+      persistJson(STORAGE_KEYS.captures, next);
+      return next;
+    });
   }, []);
 
   const addFocusCredits = useCallback((amount: number) => {
     setFocusCredits((prev) => {
       const next = prev + amount;
-      AsyncStorage.setItem(CREDITS_KEY, next.toString());
+      persistJson(STORAGE_KEYS.credits, next);
       return next;
     });
   }, []);
 
   const resetBacklog = useCallback(() => {
-    setTasks((prev) =>
-      prev.map((t) => (t.isCompleted || t.isArchived ? t : { ...t, isArchived: true, updatedAt: Date.now() }))
-    );
+    setTasks((prev) => {
+      const next = prev.map((t) =>
+        t.isCompleted || t.isArchived ? t : { ...t, isArchived: true, updatedAt: Date.now() }
+      );
+      persistJson(STORAGE_KEYS.tasks, next);
+      return next;
+    });
   }, []);
 
   return (
