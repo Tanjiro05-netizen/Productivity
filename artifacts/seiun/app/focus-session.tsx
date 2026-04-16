@@ -137,36 +137,40 @@ export default function FocusSessionScreen() {
     });
   };
 
-  if (isComplete && !showReturnPoint) {
-    const actualMinutes = elapsed / 60;
-    const qualityScore = Math.round(50 + (progress * 50));
-    const nk = calculateFocusCredits(actualMinutes, qualityScore);
+  const hasFinalizedRef = useRef(false);
 
-    const session: Session = {
-      id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
-      taskId: resolvedTaskId || "",
-      startTime: startTimeRef.current,
-      endTime: Date.now(),
-      plannedDuration: plannedMinutes,
-      actualDuration: Math.round(actualMinutes),
-      stateAtStart: readiness.state,
-      readinessAtStart: readiness.score,
-      qualityScore,
-    };
-    addSession(session);
-    addFocusCredits(nk);
+  useEffect(() => {
+    if (isComplete && !showReturnPoint && !hasFinalizedRef.current) {
+      hasFinalizedRef.current = true;
+      const actualMinutes = elapsed / 60;
+      const qualityScore = Math.round(50 + (progress * 50));
+      const nk = calculateFocusCredits(actualMinutes, qualityScore);
 
-    router.replace({
-      pathname: "/session-complete",
-      params: {
-        duration: Math.round(actualMinutes).toString(),
-        planned: plannedMinutes.toString(),
-        quality: qualityScore.toString(),
-        nk: nk.toString(),
-      },
-    });
-    return null;
-  }
+      const session: Session = {
+        id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
+        taskId: resolvedTaskId || "",
+        startTime: startTimeRef.current,
+        endTime: Date.now(),
+        plannedDuration: plannedMinutes,
+        actualDuration: Math.round(actualMinutes),
+        stateAtStart: readiness.state,
+        readinessAtStart: readiness.score,
+        qualityScore,
+      };
+      addSession(session);
+      addFocusCredits(nk);
+
+      router.replace({
+        pathname: "/session-complete",
+        params: {
+          duration: Math.round(actualMinutes).toString(),
+          planned: plannedMinutes.toString(),
+          quality: qualityScore.toString(),
+          nk: nk.toString(),
+        },
+      });
+    }
+  }, [isComplete, showReturnPoint]);
 
   const emotions: { label: string; value: EmotionTag }[] = [
     { label: "Fine", value: "fine" },
