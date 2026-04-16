@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
+import { View, Text, StyleSheet, ScrollView, Pressable, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -7,9 +7,9 @@ import { useApp } from "@/context/AppContext";
 import { ARCADE_GAMES } from "@/lib/stubData";
 import type { ArcadeGame } from "@/constants/types";
 
-function GameCard({ game, isAvailable, isFeatured }: { game: ArcadeGame; isAvailable: boolean; isFeatured: boolean }) {
+function GameCard({ game, isAvailable, cardWidth }: { game: ArcadeGame; isAvailable: boolean; cardWidth: number }) {
   return (
-    <Pressable style={[styles.gameCard, isFeatured && styles.featuredCard, !isAvailable && styles.unavailableCard]}>
+    <Pressable style={[styles.gameCard, { width: cardWidth }, !isAvailable && styles.unavailableCard]}>
       <View style={styles.gameIconContainer}>
         <Feather name={game.icon} size={22} color={isAvailable ? "#C8A96E" : "#8A8A9A"} />
       </View>
@@ -36,8 +36,8 @@ function GameCard({ game, isAvailable, isFeatured }: { game: ArcadeGame; isAvail
 export default function ArcadeScreen() {
   const insets = useSafeAreaInsets();
   const { readiness, focusCredits } = useApp();
-
-  const featured = ARCADE_GAMES[Math.floor(Date.now() / 86400000) % ARCADE_GAMES.length];
+  const { width } = useWindowDimensions();
+  const cardWidth = (width - 48 - 8) / 2;
 
   return (
     <ScrollView
@@ -67,25 +67,15 @@ export default function ArcadeScreen() {
 
       <View style={styles.spacer16} />
 
-      <Text style={styles.sectionTitle}>Featured Today</Text>
-      <View style={styles.featuredSection}>
-        <GameCard
-          game={featured}
-          isAvailable={featured.availableStates.includes(readiness.state)}
-          isFeatured={true}
-        />
-      </View>
-
-      <View style={styles.spacer24} />
       <Text style={styles.sectionTitle}>All Games</Text>
 
       <View style={styles.gamesGrid}>
-        {ARCADE_GAMES.filter((g) => g.id !== featured.id).map((game) => (
+        {ARCADE_GAMES.map((game) => (
           <GameCard
             key={game.id}
             game={game}
             isAvailable={game.availableStates.includes(readiness.state)}
-            isFeatured={false}
+            cardWidth={cardWidth}
           />
         ))}
       </View>
@@ -160,7 +150,6 @@ const styles = StyleSheet.create({
     fontFamily: "DMSans_500Medium",
   },
   spacer16: { height: 16 },
-  spacer24: { height: 24 },
   sectionTitle: {
     color: "#8A8A9A",
     fontSize: 12,
@@ -170,13 +159,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     marginBottom: 12,
   },
-  featuredSection: {
-    paddingHorizontal: 24,
-  },
   gamesGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    paddingHorizontal: 20,
+    paddingHorizontal: 24,
     gap: 8,
   },
   gameCard: {
@@ -185,14 +171,9 @@ const styles = StyleSheet.create({
     padding: 16,
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.06)",
-    width: "100%",
-  },
-  featuredCard: {
-    borderColor: "rgba(168,155,191,0.3)",
   },
   unavailableCard: {
     opacity: 0.5,
-    width: "48%",
   },
   gameIconContainer: {
     width: 40,

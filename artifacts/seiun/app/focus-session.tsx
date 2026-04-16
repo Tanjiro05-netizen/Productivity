@@ -81,13 +81,17 @@ export default function FocusSessionScreen() {
   const strokeDashoffset = circumference * (1 - progress);
   const stateColor = getStateColor(readiness.state);
 
-  const handlePause = () => {
-    setIsPaused(true);
-    if (intervalRef.current) clearInterval(intervalRef.current);
-    setShowReturnPoint(true);
+  const handleTogglePause = () => {
+    if (isPaused) {
+      setIsPaused(false);
+    } else {
+      setIsPaused(true);
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    }
   };
 
   const handleStop = () => {
+    setIsPaused(true);
     if (intervalRef.current) clearInterval(intervalRef.current);
     setShowReturnPoint(true);
   };
@@ -223,7 +227,7 @@ export default function FocusSessionScreen() {
       <View style={styles.controls}>
         <Pressable
           style={({ pressed }) => [styles.controlBtn, pressed && { opacity: 0.7 }]}
-          onPress={handlePause}
+          onPress={handleTogglePause}
         >
           <Feather name={isPaused ? "play" : "pause"} size={24} color="#FFFFFF" />
         </Pressable>

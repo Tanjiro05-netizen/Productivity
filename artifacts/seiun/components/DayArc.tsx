@@ -7,7 +7,7 @@ interface Props {
 }
 
 export function DayArc({ chronotype }: Props) {
-  const hours = Array.from({ length: 16 }, (_, i) => i + 6);
+  const hours = Array.from({ length: 24 }, (_, i) => i);
 
   const getSegmentColor = (hour: number) => {
     if (hour >= chronotype.peakStart && hour < chronotype.peakEnd) return "#7B9EA8";
@@ -24,7 +24,7 @@ export function DayArc({ chronotype }: Props) {
             <View key={hour} style={styles.segment}>
               <View style={[styles.bar, { backgroundColor: getSegmentColor(hour) }]} />
               <Text style={styles.hourLabel}>
-                {hour > 12 ? hour - 12 : hour}{hour >= 12 ? "p" : "a"}
+                {hour === 0 ? "12a" : hour > 12 ? `${hour - 12}p` : hour === 12 ? "12p" : `${hour}a`}
               </Text>
             </View>
           ))}
